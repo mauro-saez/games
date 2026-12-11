@@ -53,8 +53,8 @@
       safe(function () { GP.lifecycle.loading(100); });
       safe(function () { GP.lifecycle.loaded(); });
     }
-    if (document.readyState === "complete") setTimeout(notifyLoaded, 150);
-    else window.addEventListener("load", function () { setTimeout(notifyLoaded, 150); });
+    notifyLoaded(); // inmediato: el juego ya esta en DOM cuando el SDK aparece
+    window.addEventListener("load", notifyLoaded);
     setTimeout(notifyLoaded, 4000); // fallback duro: SIEMPRE avisar loaded
 
     var started = false;
@@ -82,7 +82,7 @@
       wire(window.GamePix);
       return;
     }
-    if (++tries < 120) setTimeout(waitSdk, 100); // hasta ~12 s
+    if (++tries < 300) setTimeout(waitSdk, 100); // hasta ~30 s
   }
   waitSdk();
   if (document.readyState === "complete") setTimeout(waitSdk, 0);
