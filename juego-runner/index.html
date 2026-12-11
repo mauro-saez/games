@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#f6a821">
+  <meta name="description" content="Salto Dino: juego de plataformas tipo dino-runner para niños. Salta los obstáculos, esquiva los cactus, suma puntos. Sin dependencias, gratis.">
+  <title>Salto Dino 🦖 — Juego de Plataformas para Niños</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%A6%96%3C/text%3E%3C/svg%3E">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { height: 100%; }
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: linear-gradient(180deg, #ffd97a 0%, #f6a821 55%, #e8840c 100%);
+      display: flex; justify-content: center; min-height: 100vh; overflow: hidden;
+      touch-action: manipulation; user-select: none; -webkit-user-select: none;
+    }
+    .page { display: flex; flex-direction: column; align-items: center; width: 100%; max-width: 460px; min-height: 100vh; padding: 10px; gap: 8px; }
+    .hud { display: flex; align-items: center; gap: 4px; width: 100%; background: rgba(255,255,255,0.95); border-radius: 16px; padding: 6px 8px; box-shadow: 0 4px 14px rgba(0,0,0,0.18); flex-shrink: 0; }
+    .hud-block { display: flex; flex-direction: column; align-items: center; flex: 1; min-width: 0; }
+    .hud-label { font-size: 0.6rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: #6b7b8c; }
+    .hud-value { font-weight: 800; color: #1d3557; font-size: 1.0rem; line-height: 1.15; white-space: nowrap; }
+    #speed { color: #e07b00; }
+    #dist { font-variant-numeric: tabular-nums; }
+    .hud-btns { display: flex; gap: 6px; }
+    .btn-icon { border: none; background: #fdf0e0; border-radius: 10px; width: 38px; height: 38px; font-size: 1.05rem; cursor: pointer; transition: transform 0.12s ease, background 0.12s ease; }
+    .btn-icon:active { transform: scale(0.92); background: #f8e3c4; }
+    #game-wrap { position: relative; width: 100%; max-width: 420px; aspect-ratio: 420 / 650; border-radius: 20px; overflow: hidden; box-shadow: 0 12px 34px rgba(0,0,0,0.30); background: #fdf3f0; flex-shrink: 0; }
+    canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: pointer; z-index: 1; }
+    .overlay { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 18px; text-align: center; color: #fff; background: rgba(90,50,10,0.78); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+    .overlay.hidden { display: none; }
+    .overlay h1 { font-size: 1.8rem; text-shadow: 0 3px 0 rgba(0,0,0,0.25); }
+    .overlay h2 { font-size: 1.5rem; text-shadow: 0 3px 0 rgba(0,0,0,0.25); }
+    .tagline { font-size: 0.95rem; font-weight: 600; line-height: 1.4; }
+    .rules { list-style: none; background: rgba(255,255,255,0.12); border-radius: 14px; padding: 10px 16px; font-size: 0.85rem; line-height: 1.7; text-align: left; }
+    .final-score { font-size: 1.1rem; font-weight: 700; background: rgba(255,255,255,0.14); border-radius: 12px; padding: 10px 18px; }
+    .best { font-size: 0.82rem; font-weight: 600; color: #ffe66d; min-height: 1em; }
+    .btn-play { border: none; cursor: pointer; font-family: inherit; font-size: 1.15rem; font-weight: 800; color: #fff; background: linear-gradient(180deg, #ff9f43 0%, #ee5a24 100%); padding: 14px 34px; border-radius: 999px; box-shadow: 0 6px 0 #b83b0b, 0 10px 18px rgba(0,0,0,0.25); transition: transform 0.1s ease, box-shadow 0.1s ease; }
+    .btn-play:active { transform: translateY(5px); box-shadow: 0 1px 0 #b83b0b, 0 4px 10px rgba(0,0,0,0.25); }
+    .btn-play.btn-ghost { background: rgba(255,255,255,0.16); box-shadow: 0 4px 0 rgba(0,0,0,0.25), 0 8px 14px rgba(0,0,0,0.2); font-size: 0.95rem; padding: 11px 24px; }
+    .footer { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; flex-shrink: 0; }
+    .ad-slot { width: 100%; max-width: 420px; min-height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: rgba(255,255,255,0.9); border: 2px dashed #e3c58f; border-radius: 12px; font-size: 0.82rem; color: #8a6a35; }
+    .ad-placeholder { font-weight: 800; letter-spacing: 2px; }
+    .ad-badge { font-size: 0.68rem; font-weight: 800; color: #e63946; background: #ffe6e9; padding: 1px 8px; border-radius: 999px; font-family: monospace; }
+    .credits { font-size: 0.72rem; color: rgba(90,45,5,0.8); font-weight: 600; }
+    @media (max-width: 360px) {
+      .overlay h1 { font-size: 1.5rem; }
+      .rules { font-size: 0.78rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+
+    <header class="hud">
+      <div class="hud-block">
+        <span class="hud-label">Puntos</span>
+        <span class="hud-value" id="score">0</span>
+      </div>
+      <div class="hud-block">
+        <span class="hud-label">Distancia</span>
+        <span class="hud-value" id="dist">0m</span>
+      </div>
+      <div class="hud-block">
+        <span class="hud-label">Velocidad</span>
+        <span class="hud-value" id="speed">X1</span>
+      </div>
+      <div class="hud-btns">
+        <button class="btn-icon" id="btn-sound" aria-label="Activar o silenciar sonido">🔊</button>
+        <button class="btn-icon" id="btn-pause" aria-label="Pausar">⏸️</button>
+      </div>
+    </header>
+
+    <main id="game-wrap">
+      <canvas id="game"></canvas>
+
+      <div class="overlay" id="screen-start">
+        <h1>🦖 Salto Dino</h1>
+        <p class="tagline">¡Corre, salta y esquiva todos los obstáculos!</p>
+        <ul class="rules">
+          <li>👆 Toca la pantalla (o pulsa espacio) para saltar</li>
+          <li>🦖 Salta los cactus 🪨 y los rocas 🦅</li>
+          <li>⭐ Coge las estrellas para ganar puntos extra</li>
+          <li>⚡ ¡Cuanto más corras, más rápido va el dino!</li>
+        </ul>
+        <button class="btn-play" id="btn-start">▶ ¡Jugar!</button>
+        <p class="best" id="best-start"></p>
+      </div>
+
+      <div class="overlay hidden" id="screen-pause">
+        <h2>⏸️ Pausa</h2>
+        <button class="btn-play" id="btn-resume">▶ Continuar</button>
+        <button class="btn-play btn-ghost" id="btn-pause-home">🏠 Menú</button>
+      </div>
+
+      <div class="overlay hidden" id="screen-over">
+        <h2>💥 ¡Pum!</h2>
+        <p class="final-score" id="final-score"></p>
+        <p class="best" id="best-over"></p>
+        <button class="btn-play" id="btn-restart">🔄 Jugar de nuevo</button>
+        <button class="btn-play btn-ghost" id="btn-over-home">🏠 Menú</button>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <!-- ============================================================ -->
+      <!-- TODO_ADSENSE_AQUI: espacio de publicidad (footer) -->
+      <!-- 1) Reemplaza ca-pub-XXXX por tu Google Publisher ID y descomenta: -->
+      <!--
+      <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-XXXX"
+           crossorigin="anonymous"></script>
+      -->
+      <!-- 2) Sustituye el contenido de #ad-slot por tu anuncio, por ejemplo: -->
+      <!--
+      <ins class="adsbygoogle"
+           style="display:block"
+           data-ad-client="ca-pub-XXXX"
+           data-ad-slot="1234567890"
+           data-ad-format="auto"
+           data-full-width-responsive="true"></ins>
+      <script> (adsbygoogle = window.adsbygoogle || []).push({}); </script>
+      -->
+      <!-- ============================================================ -->
+      <div class="ad-slot" id="ad-slot">
+        <span class="ad-placeholder">PUBLICIDAD · AD SPACE</span>
+        <span class="ad-badge" id="ad-tag">TODO_ADSENSE_AQUI</span>
+      </div>
+      <p class="credits">Salto Dino © 2026 · HTML5 puro, sin dependencias · Listo para GitHub Pages</p>
+    </footer>
+
+  </div>
+
+  <script>
+  "use strict";
+
+  const GAME_W = 420;
+  const GAME_H = 650;
+  const DPR = Math.min(window.devicePixelRatio || 1, 2);
+  const GROUND_Y = GAME_H - 90;
+
+  const canvas = document.getElementById("game");
+  const ctx = canvas.getContext("2d");
+  canvas.width = GAME_W * DPR;
+  canvas.height = GAME_H * DPR;
+  ctx.scale(DPR, DPR);
+
+  const elScore = document.getElementById("score");
+  const elDist = document.getElementById("dist");
+  const elSpeed = document.getElementById("speed");
+  const elBestStart = document.getElementById("best-start");
+  const elBestOver = document.getElementById("best-over");
+  const elFinalScore = document.getElementById("final-score");
+  const screenStart = document.getElementById("screen-start");
+  const screenPause = document.getElementById("screen-pause");
+  const screenOver = document.getElementById("screen-over");
+
+  let best = (function(){ try { return parseInt(localStorage.getItem("sd-best")||"0",10)||0; } catch(e){ return 0; }})();
+  function saveBest(){ try { localStorage.setItem("sd-best", String(best)); } catch(e){} }
+
+  const Sound = {
+    ctx: null,
+    muted: (function(){ try { return localStorage.getItem("sd-muted")==="1"; } catch(e){ return false; } })(),
+    ensure(){ if(!this.ctx){ const AC = window.AudioContext||window.webkitAudioContext; if(AC) this.ctx=new AC(); } if(this.ctx&&this.ctx.state==="suspended") this.ctx.resume(); },
+    tone(freq,dur,type,vol,delay){ if(this.muted||!this.ctx) return; const t=this.ctx.currentTime+(delay||0); const o=this.ctx.createOscillator(); const g=this.ctx.createGain(); o.type=type||"sine"; o.frequency.setValueAtTime(freq,t); g.gain.setValueAtTime(vol||0.2,t); g.gain.exponentialRampToValueAtTime(0.0001,t+dur); o.connect(g); g.connect(this.ctx.destination); o.start(t); o.stop(t+dur); },
+    jump(){ this.tone(300,0.12,"square",0.14); this.tone(520,0.1,"square",0.1,0.05); },
+    score(){ this.tone(660,0.05,"triangle",0.1); },
+    star(){ [660,880,1320].forEach((f,i)=>this.tone(f,0.09,"triangle",0.18,i*0.05)); },
+    crash(){ if(this.muted||!this.ctx) return; const dur=0.35; const t=this.ctx.currentTime; const buf=this.ctx.createBuffer(1,this.ctx.sampleRate*dur,this.ctx.sampleRate); const d=buf.getChannelData(0); for(let i=0;i<d.length;i++){ d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,2);} const s=this.ctx.createBufferSource(); s.buffer=buf; const f=this.ctx.createBiquadFilter(); f.type="lowpass"; f.frequency.value=1200; const g=this.ctx.createGain(); g.gain.value=0.5; s.connect(f); f.connect(g); g.connect(this.ctx.destination); s.start(t); this.tone(140,0.2,"sawtooth",0.3); },
+    levelUp(){ [392,523,659,784].forEach((f,i)=>this.tone(f,0.14,"triangle",0.2,i*0.08)); },
+    toggle(){ this.muted=!this.muted; try{ localStorage.setItem("sd-muted",this.muted?"1":"0"); }catch(e){} return this.muted; }
+  };
+
+  let state = "start";
+  let score = 0;
+  let dist = 0;
+  let speed = 300;
+  let dead = false;
+  let time = 0;
+  let shakeTime = 0;
+  let flash = 0;
+
+  const dino = {
+    x: 84,
+    w: 52,
+    h: 60,
+    y: GROUND_Y - 60,
+    vy: 0,
+    onGround: true,
+    runPhase: 0,
+    squash: 0
+  };
+
+  let obstacles = [];
+  let stars = [];
+  let particles = [];
+  let floaters = [];
+  let spawnTimer = 1;
+  let groundOffset = 0;
+  const clouds = [
+    { x: 60, y: 70, s: 1, sp: 12 },
+    { x: 280, y: 120, s: 0.7, sp: 16 },
+    { x: 170, y: 45, s: 0.5, sp: 20 }
+  ];
+
+  function resetGame(){
+    score = 0; dist = 0; speed = 300; dead = false;
+    dino.y = GROUND_Y - dino.h; dino.vy = 0; dino.onGround = true; dino.squash = 0;
+    obstacles = []; stars = []; particles = []; floaters = [];
+    spawnTimer = 1.1; shakeTime = 0; flash = 0; time = 0;
+    elScore.textContent = "0"; elDist.textContent = "0m"; elSpeed.textContent = "X1";
+  }
+
+  function jump(){
+    if(dead) return;
+    if(dino.onGround){
+      Sound.ensure();
+      dino.vy = -640;
+      dino.onGround = false;
+      dino.squash = 1;
+      Sound.jump();
+    }
+  }
+
+  let lastJump = 0;
+  function spawnObstacle(){
+    const r = Math.random();
+    const type = r < 0.4 ? "cactus" : r < 0.7 ? "rock" : "bird";
+    const x = GAME_W + 40;
+    if(type === "bird"){
+      obstacles.push({ type, x, y: GROUND_Y - 120 - Math.random()*30, w: 46, h: 34 });
+    } else if(type === "rock"){
+      obstacles.push({ type, x, y: GROUND_Y - 40, w: 40, h: 40 });
+    } else {
+      obstacles.push({ type, x, y: GROUND_Y - 58, w: 38, h: 58 });
+    }
+  }
+
+  function spawnStar(){
+    stars.push({ x: GAME_W + 40, y: GROUND_Y - 140 - Math.random()*80, size: 30, taken: false });
+  }
+
+  function spawnInterval(){
+    return Math.max(0.45, 1.05 - (speed - 300) / 700) * (0.75 + Math.random()*0.5);
+  }
+
+  function addFloater(x, y, text, color){
+    floaters.push({ x, y, text, color, life: 1 });
+  }
+
+  function burst(x, y, color, n){
+    for(let i=0;i<n;i++){
+      const a = Math.random()*Math.PI*2;
+      const sp = 80 + Math.random()*160;
+      particles.push({ x, y, vx: Math.cos(a)*sp, vy: Math.sin(a)*sp - 40, life: 0.4 + Math.random()*0.3, size: 3+Math.random()*4, color });
+    }
+  }
+
+  function collision(a, b){
+    return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+  }
+
+  function hitObstacle(){
+    dead = true;
+    state = "gameover";
+    shakeTime = 0.45;
+    flash = 0.6;
+    Sound.crash();
+    burst(dino.x + dino.w/2, dino.y + dino.h/2, "#ff8c42", 26);
+    burst(dino.x + dino.w/2, dino.y + dino.h/2, "#ffd700", 14);
+    dino.vy = -380;
+    dino.onGround = false;
+    if(score > best){ best = score; saveBest(); }
+    elFinalScore.textContent = "Puntuación: " + score + " · Distancia: " + Math.floor(dist) + "m";
+    elBestOver.textContent = score >= best && score > 0 ? "🏆 ¡Nuevo récord! " + best : "Récord: " + best;
+    setTimeout(() => { screenOver.classList.remove("hidden"); }, 700);
+  }
+
+  function update(dt){
+    time += dt;
+    const oldScore = score;
+
+    if(state === "playing"){
+      speed = Math.min(760, 300 + dist * 0.55);
+      dist += speed * dt;
+      groundOffset = (groundOffset + speed*dt) % 24;
+
+      if(dino.onGround){
+        dino.runPhase += dt * (10 + speed/40);
+      } else {
+        dino.vy += 1750 * dt;
+        dino.y += dino.vy * dt;
+        if(dino.y >= GROUND_Y - dino.h){
+          dino.y = GROUND_Y - dino.h;
+          dino.vy = 0;
+          dino.onGround = true;
+          dino.squash = 1;
+        }
+      }
+      dino.squash = Math.max(0, dino.squash - dt*5);
+
+      score = Math.floor(dist / 6);
+      if(score !== oldScore && score % 1 === 0) Sound.score();
+      elScore.textContent = score;
+      elDist.textContent = Math.floor(dist) + "m";
+      const spd = Math.max(1, Math.round(speed/300));
+      elSpeed.textContent = "X" + spd;
+
+      spawnTimer -= dt;
+      if(spawnTimer <= 0){
+        spawnObstacle();
+        if(Math.random() < 0.4) spawnStar();
+        spawnTimer = spawnInterval();
+      }
+
+      for(let i=obstacles.length-1;i>=0;i--){
+        const o = obstacles[i];
+        o.x -= speed * dt;
+        if(o.x + o.w < -40){ obstacles.splice(i,1); continue; }
+        if(!dead && collision(dino, o)){ hitObstacle(); }
+      }
+
+      for(let i=stars.length-1;i>=0;i--){
+        const s = stars[i];
+        s.x -= speed * dt;
+        s.phase = (s.phase||0) + dt*5;
+        if(s.x + s.size < -40){ stars.splice(i,1); continue; }
+        if(!s.taken && !dead && Math.abs(s.x - (dino.x+dino.w/2)) < 45 && Math.abs(s.y - (dino.y+dino.h/2)) < 45){
+          s.taken = true;
+          score += 100;
+          Sound.star();
+          burst(s.x, s.y, "#ffe66d", 18);
+          addFloater(s.x, s.y-16, "+100", "#ffd700");
+          stars.splice(i,1);
+        }
+      }
+    } else if(state === "gameover"){
+      dino.vy += 1750*dt;
+      dino.y = Math.min(dino.y + dino.vy*dt, GAME_H + 80);
+      for(let i=obstacles.length-1;i>=0;i--){ obstacles[i].x -= speed*dt; }
+      for(let i=stars.length-1;i>=0;i--){ stars[i].x -= speed*dt; }
+    }
+
+    for(let i=particles.length-1;i>=0;i--){
+      const p = particles[i];
+      p.x += p.vx*dt; p.y += p.vy*dt; p.vy += 300*dt; p.life -= dt;
+      if(p.life<=0) particles.splice(i,1);
+    }
+    for(let i=floaters.length-1;i>=0;i--){
+      const t = floaters[i];
+      t.y -= 40*dt; t.life -= dt*1.1;
+      if(t.life<=0) floaters.splice(i,1);
+    }
+    shakeTime = Math.max(0, shakeTime - dt);
+    flash = Math.max(0, flash - dt*1.4);
+  }
+
+  function rr(x,y,w,h,r){
+    ctx.beginPath();
+    ctx.moveTo(x+r,y);
+    ctx.arcTo(x+w,y,x+w,y+h,r);
+    ctx.arcTo(x+w,y+h,x,y+h,r);
+    ctx.arcTo(x,y+h,x,y,r);
+    ctx.arcTo(x,y,x+w,y,r);
+    ctx.closePath();
+  }
+
+  function drawBackground(){
+    const g = ctx.createLinearGradient(0,0,0,GAME_H);
+    g.addColorStop(0,"#8edcff");
+    g.addColorStop(0.55,"#cfeeff");
+    g.addColorStop(1,"#fdf3e7");
+    ctx.fillStyle = g;
+    ctx.fillRect(0,0,GAME_W,GAME_H);
+
+    ctx.save();
+    ctx.fillStyle="#ffe66d";
+    ctx.beginPath();
+    ctx.arc(345,70,32,0,Math.PI*2);
+    ctx.fill();
+    ctx.globalAlpha=0.35;
+    for(let i=0;i<8;i++){ const a=(i/8)*Math.PI*2; ctx.beginPath(); ctx.arc(345+Math.cos(a)*44,70+Math.sin(a)*44,7,0,Math.PI*2); ctx.fill(); }
+    ctx.restore();
+
+    for(const c of clouds){
+      const cx = ((c.x + time*c.sp) % (GAME_W+160)) - 80;
+      ctx.fillStyle="rgba(255,255,255,0.9)";
+      ctx.beginPath();
+      ctx.arc(cx,c.y,22*c.s,0,Math.PI*2);
+      ctx.arc(cx+24*c.s,c.y-6*c.s,18*c.s,0,Math.PI*2);
+      ctx.arc(cx+48*c.s,c.y,20*c.s,0,Math.PI*2);
+      ctx.fill();
+    }
+  }
+
+  function drawGround(){
+    const gg = ctx.createLinearGradient(0, GROUND_Y, 0, GAME_H);
+    gg.addColorStop(0,"#d9a066");
+    gg.addColorStop(1,"#b5793f");
+    ctx.fillStyle = gg;
+    ctx.fillRect(0, GROUND_Y, GAME_W, GAME_H - GROUND_Y);
+    ctx.fillStyle = "#e8c79a";
+    ctx.fillRect(0, GROUND_Y, GAME_W, 6);
+    ctx.strokeStyle = "rgba(255,255,255,0.4)";
+    ctx.lineWidth = 3;
+    for(let x=-24; x<GAME_W+24; x+=24){
+      const px = ((x + groundOffset) % (GAME_W+48)) - 24;
+      ctx.beginPath();
+      ctx.moveTo(px, GROUND_Y+16);
+      ctx.lineTo(px+12, GROUND_Y+26);
+      ctx.stroke();
+    }
+    ctx.fillStyle = "rgba(120,80,40,0.5)";
+    ctx.textAlign="center";
+    ctx.textBaseline="middle";
+    ctx.font="14px sans-serif";
+    ctx.fillText("🏜️ 🏜️ 🏜️", GAME_W/2, GAME_H-24);
+  }
+
+  function drawDino(){
+    const s = 1 + dino.squash*0.15;
+    ctx.save();
+    ctx.translate(dino.x + dino.w/2, dino.y + dino.h);
+    ctx.scale(s, 2 - s);
+    const bob = dino.onGround ? Math.sin(dino.runPhase)*2 : 0;
+    ctx.translate(0, -dino.h/2 + bob);
+    ctx.shadowColor="rgba(0,0,0,0.25)";
+    ctx.shadowBlur=8;
+    ctx.shadowOffsetY=4;
+    ctx.font="64px 'Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',sans-serif";
+    ctx.textAlign="center";
+    ctx.textBaseline="middle";
+    ctx.fillText(dino.onGround ? (Math.floor(dino.runPhase)%2===0 ? "🦖" : "🦕") : "🦖", 0, 6);
+    ctx.restore();
+  }
+
+  function drawObstacle(o){
+    ctx.save();
+    ctx.shadowColor="rgba(0,0,0,0.2)";
+    ctx.shadowBlur=5;
+    if(o.type === "cactus"){
+      ctx.font="56px 'Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',sans-serif";
+      ctx.textAlign="center"; ctx.textBaseline="middle";
+      ctx.fillText("🌵", o.x+o.w/2, o.y+o.h/2+4);
+    } else if(o.type === "rock"){
+      ctx.font="44px 'Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',sans-serif";
+      ctx.textAlign="center"; ctx.textBaseline="middle";
+      ctx.fillText("🪨", o.x+o.w/2, o.y+o.h/2+4);
+    } else {
+      const fl = Math.floor(time*10)%2===0 ? 0 : -4;
+      ctx.font="42px 'Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',sans-serif";
+      ctx.textAlign="center"; ctx.textBaseline="middle";
+      ctx.fillText("🦅", o.x+o.w/2, o.y+o.h/2+fl);
+    }
+    ctx.restore();
+  }
+
+  function drawStar(s){
+    ctx.save();
+    const pulse = 1 + Math.sin(s.phase)*0.12;
+    ctx.translate(s.x, s.y);
+    ctx.scale(pulse, pulse);
+    ctx.shadowColor="#ffe66d";
+    ctx.shadowBlur=14;
+    ctx.font="34px 'Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',sans-serif";
+    ctx.textAlign="center"; ctx.textBaseline="middle";
+    ctx.fillText("⭐", 0, 0);
+    ctx.restore();
+  }
+
+  function draw(){
+    ctx.clearRect(0,0,GAME_W,GAME_H);
+    drawBackground();
+    drawGround();
+
+    ctx.save();
+    if(shakeTime>0){
+      const m = 10 * (shakeTime/0.45);
+      ctx.translate((Math.random()-0.5)*m, (Math.random()-0.5)*m);
+    }
+
+    for(const s of stars) drawStar(s);
+    for(const o of obstacles) drawObstacle(o);
+    drawDino();
+
+    for(const p of particles){
+      ctx.globalAlpha = Math.max(0, p.life*2);
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x,p.y,p.size,0,Math.PI*2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    for(const t of floaters){
+      ctx.globalAlpha = Math.max(0, t.life);
+      ctx.textAlign="center"; ctx.textBaseline="middle";
+      ctx.font="bold 22px sans-serif";
+      ctx.fillStyle="rgba(0,0,0,0.35)";
+      ctx.fillText(t.text, t.x+2, t.y+2);
+      ctx.fillStyle=t.color||"#fff";
+      ctx.fillText(t.text, t.x, t.y);
+    }
+    ctx.restore();
+    ctx.globalAlpha = 1;
+
+    if(flash>0){
+      ctx.fillStyle="rgba(255,60,60,"+flash*0.5+")";
+      ctx.fillRect(0,0,GAME_W,GAME_H);
+    }
+  }
+
+  function toLogicalY(clientY){
+    const r = canvas.getBoundingClientRect();
+    return ((clientY - r.top) / r.height) * GAME_H;
+  }
+
+  function handleInput(){
+    if(state === "start") startGame();
+    else if(state === "gameover") { startGame(); }
+    else if(state === "playing") jump();
+    else if(state === "paused") resumeGame();
+  }
+
+  canvas.addEventListener("pointerdown", (e) => {
+    Sound.ensure();
+    if(toLogicalY(e.clientY) < GROUND_Y + 6){
+      handleInput();
+    }
+  });
+
+  window.addEventListener("keydown", (e) => {
+    Sound.ensure();
+    if(e.key === " " || e.key === "ArrowUp"){
+      e.preventDefault();
+      if(state === "start") startGame();
+      else if(state === "gameover") startGame();
+      else if(state === "playing") jump();
+      else if(state === "paused") resumeGame();
+    }
+    else if(e.key === "p" || e.key === "P"){
+      if(state === "playing") pauseGame();
+      else if(state === "paused") resumeGame();
+    }
+  });
+
+  function startGame(){
+    Sound.ensure();
+    resetGame();
+    screenStart.classList.add("hidden");
+    screenPause.classList.add("hidden");
+    screenOver.classList.add("hidden");
+    state = "playing";
+  }
+
+  function pauseGame(){
+    if(state !== "playing") return;
+    state = "paused";
+    screenPause.classList.remove("hidden");
+  }
+  function resumeGame(){
+    Sound.ensure();
+    state = "playing";
+    screenPause.classList.add("hidden");
+  }
+  function toMenu(){
+    state = "start";
+    screenPause.classList.add("hidden");
+    screenOver.classList.add("hidden");
+    elBestStart.textContent = best > 0 ? "🏆 Récord: " + best : "";
+    screenStart.classList.remove("hidden");
+  }
+
+  document.getElementById("btn-start").addEventListener("click", startGame);
+  document.getElementById("btn-restart").addEventListener("click", startGame);
+  document.getElementById("btn-resume").addEventListener("click", resumeGame);
+  document.getElementById("btn-pause").addEventListener("click", pauseGame);
+  document.getElementById("btn-pause-home").addEventListener("click", toMenu);
+  document.getElementById("btn-over-home").addEventListener("click", toMenu);
+  document.addEventListener("visibilitychange", () => {
+    if(document.hidden && state === "playing") pauseGame();
+  });
+
+  const btnSound = document.getElementById("btn-sound");
+  function paintSoundBtn(){ btnSound.textContent = Sound.muted ? "🔇" : "🔊"; }
+  btnSound.addEventListener("click", () => { Sound.ensure(); Sound.toggle(); paintSoundBtn(); });
+  paintSoundBtn();
+
+  let last = performance.now();
+  function loop(now){
+    const dt = Math.min(0.033, (now-last)/1000);
+    last = now;
+    update(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  elBestStart.textContent = best > 0 ? "🏆 Récord: " + best : "";
+  requestAnimationFrame(loop);
+  </script>
+
+<script>
+// ===== WIDGET VIP COMÚN (juegos Mauro) =====
+// Inyectado en cada juego. Conecta con el worker de pagos
+// (pagos-mauro.maurojuegos.workers.dev) y activa VIP por localStorage.
+(function () {
+  if (window.__vipWidgetLoaded) return;
+  window.__vipWidgetLoaded = true;
+
+  var STORAGE_KEY = "jm-vip-" + (window.location.pathname.split("/").filter(Boolean).pop() || "juego");
+  var PAYMENT_URL = "https://pagos-mauro.maurojuegos.workers.dev";
+  var isVip = false;
+  try { isVip = localStorage.getItem(STORAGE_KEY) === "1"; } catch (e) {}
+
+  // --- Estilos ---
+  var css = ".__vip-fab{position:fixed;bottom:16px;right:16px;z-index:99998;background:linear-gradient(135deg,#f6d365,#fda085);color:#5a3dc8;border:none;border-radius:50px;padding:12px 20px;font:800 15px/1 system-ui;box-shadow:0 6px 20px rgba(0,0,0,.35);cursor:pointer;display:flex;align-items:center;gap:8px;transition:transform .2s}.__vip-fab:hover{transform:scale(1.08)}.__vip-fab.vip-on{background:linear-gradient(135deg,#a8e063,#56ab2f);color:#fff}";
+  css += ".__vip-modal{position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;padding:16px}.__vip-modal.open{display:flex}";
+  css += ".__vip-card{background:#fff;border-radius:20px;max-width:380px;width:100%;padding:24px;text-align:center;font:400 15px/1.5 system-ui;color:#1d3557;box-shadow:0 20px 60px rgba(0,0,0,.4);max-height:90vh;overflow-y:auto;position:relative}";
+  css += ".__vip-card h3{margin:0 0 6px;font-size:24px;color:#5a3dc8}";
+  css += ".__vip-card .price{font-size:28px;font-weight:800;color:#e07b00;margin:8px 0}";
+  css += ".__vip-card ul{text-align:left;padding-left:20px;margin:12px 0}";
+  css += ".__vip-card li{margin:5px 0}";
+  css += ".__vip-btn{background:linear-gradient(135deg,#5a3dc8,#7f5af0);color:#fff;border:none;border-radius:50px;padding:14px 28px;font:800 16px/1 system-ui;cursor:pointer;width:100%;margin-top:8px}";
+  css += ".__vip-btn:disabled{opacity:.6;cursor:wait}";
+  css += ".__vip-close{position:absolute;top:10px;right:14px;background:none;border:none;font-size:24px;cursor:pointer;color:#888}";
+  css += ".__vip-msg{margin-top:10px;font-size:13px;color:#999;min-height:18px}";
+  var style = document.createElement("style");
+  style.textContent = css;
+  document.head.appendChild(style);
+
+  // --- DOM ---
+  var fab = document.createElement("button");
+  fab.className = "__vip-fab" + (isVip ? " vip-on" : "");
+  fab.innerHTML = isVip ? "👑 VIP ACTIVO" : "👑 VIP";
+  fab.title = "VIP: sin anuncios + gemas x2 + extras";
+  document.body.appendChild(fab);
+
+  var modal = document.createElement("div");
+  modal.className = "__vip-modal";
+  modal.innerHTML =
+    '<div class="__vip-card">' +
+      '<button class="__vip-close" aria-label="Cerrar">✕</button>' +
+      '<h3>👑 VIP</h3>' +
+      '<div class="price">ARS $5.000 <span style="font-size:13px;color:#888">(pago único)</span></div>' +
+      '<ul>' +
+        '<li>🚫 Sin anuncios</li>' +
+        '<li>💎 Gemas x2 en cada partida</li>' +
+        '<li>🎨 Skin legendaria exclusiva</li>' +
+        '<li>⚡ Modo Contrarreloj</li>' +
+        '<li>🎁 Extras futuros gratis</li>' +
+      '</ul>' +
+      '<button class="__vip-btn">Pagar con MercadoPago</button>' +
+      '<div class="__vip-msg"></div>' +
+    '</div>';
+  document.body.appendChild(modal);
+
+  var btn = modal.querySelector(".__vip-btn");
+  var msg = modal.querySelector(".__vip-msg");
+  var closeBtn = modal.querySelector(".__vip-close");
+
+  function setVip() {
+    isVip = true;
+    try { localStorage.setItem(STORAGE_KEY, "1"); } catch (e) {}
+    fab.className = "__vip-fab vip-on";
+    fab.innerHTML = "👑 VIP ACTIVO";
+    modal.classList.remove("open");
+    // Intenta ocultar anuncios AdSense si existen
+    try {
+      document.querySelectorAll("ins.adsbygoogle").forEach(function (el) {
+        el.style.display = "none";
+      });
+    } catch (e) {}
+  }
+
+  fab.addEventListener("click", function () {
+    if (isVip) { modal.classList.remove("open"); return; }
+    modal.classList.add("open");
+  });
+  closeBtn.addEventListener("click", function () { modal.classList.remove("open"); });
+  modal.addEventListener("click", function (e) { if (e.target === modal) modal.classList.remove("open"); });
+
+  btn.addEventListener("click", async function () {
+    if (isVip) return;
+    btn.disabled = true;
+    btn.textContent = "Redirigiendo a MercadoPago...";
+    msg.textContent = "";
+    try {
+      var resp = await fetch(PAYMENT_URL + "/create-preference", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ producto: "vip" }),
+      });
+      var data = await resp.json();
+      if (!resp.ok || !data.init_point) throw new Error(data.error || "Error");
+      window.open(data.init_point, "_blank", "noopener");
+      msg.textContent = "Si ya pagaste, volvé a esta página y se activa solo ✓";
+    } catch (err) {
+      msg.textContent = "Pago no disponible ahora, intentá en un momento";
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Pagar con MercadoPago";
+    }
+  });
+
+  // Retorno de MercadoPago (back_url con ?pago=ok)
+  try {
+    var params = new URLSearchParams(window.location.search);
+    if (params.get("pago") === "ok") {
+      setVip();
+      history.replaceState(null, "", window.location.pathname);
+    }
+  } catch (e) {}
+})();
+</script>
+  
+  <script src="cg-sdk-bridge.js"></script>
+</body>
+</html>

@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#0e7acb">
+  <meta name="description" content="Pesca Feliz: juego de pesca con caña y peces para niños. Toca para lanzar, atrapa peces que suman puntos, dificultad creciente. Sin dependencias, gratis.">
+  <title>Pesca Feliz 🎣 — Juego de Pescar con Caña</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%A3%3C/text%3E%3C/svg%3E">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { height: 100%; }
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: linear-gradient(180deg, #aee3ff 0%, #4fc3f7 45%, #0e7acb 100%);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      overflow: hidden;
+      touch-action: manipulation;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .page {
+      display: flex; flex-direction: column; align-items: center;
+      width: 100%; max-width: 460px; min-height: 100vh; padding: 10px; gap: 8px;
+    }
+    .hud {
+      display: flex; align-items: center; gap: 4px; width: 100%;
+      background: rgba(255,255,255,0.95); border-radius: 16px; padding: 6px 8px;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.18); flex-shrink: 0;
+    }
+    .hud-block { display: flex; flex-direction: column; align-items: center; flex: 1; min-width: 0; }
+    .hud-label { font-size: 0.6rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: #5a7d94; }
+    .hud-value { font-weight: 800; color: #064e7a; font-size: 1.0rem; line-height: 1.15; white-space: nowrap; }
+    #timer { color: #0e7acb; font-variant-numeric: tabular-nums; }
+    #score { color: #2e7d32; }
+    .hud-btns { display: flex; gap: 6px; }
+    .btn-icon {
+      border: none; background: #e6f2fb; border-radius: 10px; width: 38px; height: 38px;
+      font-size: 1.05rem; cursor: pointer; transition: transform 0.12s ease, background 0.12s ease;
+    }
+    .btn-icon:active { transform: scale(0.92); background: #cfe7f7; }
+
+    #game-wrap {
+      position: relative; width: 100%; max-width: 420px; aspect-ratio: 420 / 620;
+      border-radius: 20px; overflow: hidden; box-shadow: 0 12px 34px rgba(0,0,0,0.30);
+      flex-shrink: 0; cursor: pointer;
+      background: linear-gradient(180deg, #b6ecff 0%, #7fd8f7 30%, #2f9fe0 58%, #08528a 100%);
+    }
+    /* Sol */
+    .sun {
+      position: absolute; top: 16px; right: 20px; width: 54px; height: 54px;
+      border-radius: 50%; background: radial-gradient(circle, #fff7cf 0%, #ffd24d 70%);
+      box-shadow: 0 0 30px rgba(255,210,77,0.8); z-index: 1;
+    }
+    .cloud {
+      position: absolute; font-size: 40px; pointer-events: none; z-index: 1;
+      animation: drift 14s linear infinite;
+    }
+    @keyframes drift { from { transform: translateX(-80px); } to { transform: translateX(460px); } }
+
+    .floor {
+      position: absolute; left: 0; right: 0; top: 70%; height: 30%;
+      background: linear-gradient(180deg, transparent 0%, #0d74b8 18%, #0a5d96 100%);
+      z-index: 0;
+    }
+    .fish-decor {
+      position: absolute; bottom: 10%; font-size: 30px; opacity: 0.5; pointer-events: none;
+      animation: swimDecor 8s ease-in-out infinite;
+    }
+    @keyframes swimDecor { 0%,100% { transform: translateX(0) rotate(-4deg); } 50% { transform: translateX(40px) rotate(4deg); } }
+
+    #rod {
+      position: absolute; left: 14px; top: 42%; height: 150px; width: 6px; transform-origin: 50% 0%;
+      background: linear-gradient(180deg, #8a5a2b, #6d421f); border-radius: 6px; z-index: 2;
+      transition: transform 0.35s cubic-bezier(0.34,1.56,0.64,1);
+    }
+    #rod.cast { transform: rotate(34deg); }
+    #rod .line {
+      position: absolute; left: 50%; bottom: -28px; width: 2px; height: 30px;
+      background: rgba(255,255,255,0.65); transform: translateX(-50%);
+    }
+    #rod .hook {
+      position: absolute; left: 50%; bottom: -52px; transform: translateX(-50%);
+      width: 12px; height: 24px; border: 2px solid #fff; border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%;
+      border-top-color: transparent;
+    }
+    #hook-bob {
+      position: absolute; left: 50%; top: 0; transform: translateX(-50%); font-size: 18px;
+      animation: bob 0.5s ease-in-out infinite alternate;
+    }
+    @keyframes bob { from { transform: translateX(-50%) translateY(0); } to { transform: translateX(-50%) translateY(-4px); } }
+
+    .fish {
+      position: absolute; left: 0; top: 0; transform: translate(-9999px,-9999px);
+      font-size: 40px; z-index: 3; transition: top 0.25s ease;
+      filter: drop-shadow(0 4px 6px rgba(0,0,0,0.28));
+    }
+    .fish.swim { animation: swimAnim 2.4s linear infinite; }
+    @keyframes swimAnim {
+      0% { transform: translate(-60px,0) scaleX(1); }
+      49% { transform: translate(340px,0) scaleX(1); }
+      50% { transform: translate(340px,0) scaleX(-1); }
+      100% { transform: translate(-60px,0) scaleX(-1); }
+    }
+    .fish.caught { animation: none; transition: all 0.4s cubic-bezier(0.34,1.56,0.64,1); }
+
+    .bubble {
+      position: absolute; border-radius: 50%; background: rgba(255,255,255,0.45);
+      z-index: 1; animation: rise 3s linear infinite;
+    }
+    @keyframes rise { 0% { transform: translateY(0); opacity: 0; } 20% { opacity: 0.8; } 100% { transform: translateY(-80px); opacity: 0; } }
+
+    .float-score {
+      position: absolute; z-index: 5; font-weight: 800; font-size: 1.2rem; color: #fff;
+      text-shadow: 0 2px 0 rgba(0,0,0,0.4); pointer-events: none;
+      animation: floatUp 0.8s ease-out forwards;
+    }
+    @keyframes floatUp { 0% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(-46px); opacity: 0; } }
+
+    .overlay {
+      position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 12px; padding: 18px; text-align: center;
+      color: #fff; background: rgba(4,42,71,0.8); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+    }
+    .overlay.hidden { display: none; }
+    .overlay h1 { font-size: 1.8rem; text-shadow: 0 3px 0 rgba(0,0,0,0.25); }
+    .overlay h2 { font-size: 1.5rem; text-shadow: 0 3px 0 rgba(0,0,0,0.25); }
+    .tagline { font-size: 0.95rem; font-weight: 600; line-height: 1.4; }
+    .rules { list-style: none; background: rgba(255,255,255,0.12); border-radius: 14px; padding: 10px 16px; font-size: 0.85rem; line-height: 1.7; text-align: left; }
+    .final-score { font-size: 1.1rem; font-weight: 700; background: rgba(255,255,255,0.14); border-radius: 12px; padding: 10px 18px; }
+    .best { font-size: 0.82rem; font-weight: 600; color: #ffe66d; min-height: 1em; }
+    .btn-play {
+      border: none; cursor: pointer; font-family: inherit; font-size: 1.15rem; font-weight: 800; color: #fff;
+      background: linear-gradient(180deg, #ff9f43 0%, #ee5a24 100%);
+      padding: 14px 34px; border-radius: 999px; box-shadow: 0 6px 0 #b83b0b, 0 10px 18px rgba(0,0,0,0.25);
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+    }
+    .btn-play:active { transform: translateY(5px); box-shadow: 0 1px 0 #b83b0b, 0 4px 10px rgba(0,0,0,0.25); }
+    .btn-play.btn-ghost { background: rgba(255,255,255,0.16); box-shadow: 0 4px 0 rgba(0,0,0,0.25), 0 8px 14px rgba(0,0,0,0.2); font-size: 0.95rem; padding: 11px 24px; }
+
+    .footer { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; flex-shrink: 0; }
+    .ad-slot {
+      width: 100%; max-width: 420px; min-height: 64px; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 2px; background: rgba(255,255,255,0.9);
+      border: 2px dashed #8fd0f2; border-radius: 12px; font-size: 0.82rem; color: #2b6e93;
+    }
+    .ad-placeholder { font-weight: 800; letter-spacing: 2px; }
+    .ad-badge { font-size: 0.68rem; font-weight: 800; color: #e63946; background: #ffe6e9; padding: 1px 8px; border-radius: 999px; font-family: monospace; }
+    .credits { font-size: 0.72rem; color: rgba(255,255,255,0.9); font-weight: 600; }
+    @media (max-width: 360px) {
+      .overlay h1 { font-size: 1.5rem; }
+      .rules { font-size: 0.78rem; }
+      .fish { font-size: 34px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+
+    <header class="hud">
+      <div class="hud-block">
+        <span class="hud-label">Nivel</span>
+        <span class="hud-value" id="level">1</span>
+      </div>
+      <div class="hud-block">
+        <span class="hud-label">Puntos</span>
+        <span class="hud-value" id="score">0</span>
+      </div>
+      <div class="hud-block">
+        <span class="hud-label">Objetivo</span>
+        <span class="hud-value" id="goal">3/3</span>
+      </div>
+      <div class="hud-block">
+        <span class="hud-label">Tiempo</span>
+        <span class="hud-value" id="timer">20s</span>
+      </div>
+      <div class="hud-btns">
+        <button class="btn-icon" id="btn-sound" aria-label="Activar o silenciar sonido">🔊</button>
+      </div>
+    </header>
+
+    <main id="game-wrap">
+      <div class="cloud" style="top:30px;">☁️</div>
+      <div class="cloud" style="top:90px; animation-delay:-7s; font-size:30px;">☁️</div>
+      <div class="sun"></div>
+      <div class="floor"></div>
+      <div class="fish-decor" style="left:12%;">🐟</div>
+      <div class="fish-decor" style="right:8%; animation-delay:-4s;">🐠</div>
+
+      <div id="rod"><div class="line"></div><div class="hook"></div><div id="hook-bob"></div></div>
+
+      <div class="overlay" id="screen-start">
+        <h1>🎣 Pesca Feliz</h1>
+        <p class="tagline">¡Lanza tu caña y atrapa tantos peces como puedas!</p>
+        <ul class="rules">
+          <li>👆 Toca el agua para lanzar la caña</li>
+          <li>🐠 Atrapa los peces para sumar puntos</li>
+          <li>💣 ¡Evita las botas y la basura!</li>
+          <li>⬆️ Cada nivel: más peces, más rápidos y más botas</li>
+        </ul>
+        <button class="btn-play" id="btn-start">▶ ¡A pescar!</button>
+        <p class="best" id="best-start"></p>
+      </div>
+
+      <div class="overlay hidden" id="screen-level">
+        <h2 id="level-title">⭐ ¡Nivel 2! ⭐</h2>
+        <p class="tagline" id="level-desc">¡Más peces y más rápidos!</p>
+        <button class="btn-play" id="btn-next">▶ ¡Continuar!</button>
+      </div>
+
+      <div class="overlay hidden" id="screen-over">
+        <h2>🏆 ¡Fin de la partida!</h2>
+        <p class="final-score" id="final-score"></p>
+        <p class="best" id="best-over"></p>
+        <p class="tagline" id="end-tagline">¡Qué gran pescador eres!</p>
+        <button class="btn-play" id="btn-restart">🔄 Pescar de nuevo</button>
+        <button class="btn-play btn-ghost" id="btn-over-home">🏠 Menú</button>
+      </div>
+
+      <div class="overlay hidden" id="screen-wait"></div>
+    </main>
+
+    <footer class="footer">
+      <!-- ============================================================ -->
+      <!-- TODO_ADSENSE_AQUI: espacio de publicidad (footer) -->
+      <!-- 1) Reemplaza ca-pub-XXXX por tu Google Publisher ID y descomenta: -->
+      <!--
+      <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-XXXX"
+           crossorigin="anonymous"></script>
+      -->
+      <!-- 2) Sustituye el contenido de #ad-slot por tu anuncio, por ejemplo: -->
+      <!--
+      <ins class="adsbygoogle"
+           style="display:block"
+           data-ad-client="ca-pub-XXXX"
+           data-ad-slot="1234567890"
+           data-ad-format="auto"
+           data-full-width-responsive="true"></ins>
+      <script> (adsbygoogle = window.adsbygoogle || []).push({}); </script>
+      -->
+      <!-- ============================================================ -->
+      <div class="ad-slot" id="ad-slot">
+        <span class="ad-placeholder">PUBLICIDAD · AD SPACE</span>
+        <span class="ad-badge" id="ad-tag">TODO_ADSENSE_AQUI</span>
+      </div>
+      <p class="credits">Pesca Feliz © 2026 · HTML5 puro, sin dependencias · Listo para GitHub Pages</p>
+    </footer>
+
+  </div>
+
+  <script>
+  "use strict";
+
+  const FISH = ["🐟","🐠","🐡","🦈","🐙","🦀"];
+  const JUNK = ["👢","🪣","🌿"];
+  const JUNK_PENALTY = -10;
+
+  const game = document.getElementById("game-wrap");
+  const rod = document.getElementById("rod");
+  const hookBob = document.getElementById("hook-bob");
+  const elLevel = document.getElementById("level");
+  const elScore = document.getElementById("score");
+  const elGoal = document.getElementById("goal");
+  const elTimer = document.getElementById("timer");
+  const elBestStart = document.getElementById("best-start");
+  const elBestOver = document.getElementById("best-over");
+  const elFinalScore = document.getElementById("final-score");
+  const screenStart = document.getElementById("screen-start");
+  const screenLevel = document.getElementById("screen-level");
+  const screenOver = document.getElementById("screen-over");
+
+  let best = (function(){ try { return parseInt(localStorage.getItem("pf-best")||"0",10)||0; } catch(e){ return 0; }})();
+  function saveBest(){ try { localStorage.setItem("pf-best", String(best)); } catch(e){} }
+
+  const Sound = {
+    ctx: null,
+    muted: (function(){ try { return localStorage.getItem("pf-muted")==="1"; } catch(e){ return false; } })(),
+    ensure(){ if(!this.ctx){ const AC = window.AudioContext||window.webkitAudioContext; if(AC) this.ctx=new AC(); } if(this.ctx&&this.ctx.state==="suspended") this.ctx.resume(); },
+    tone(freq,dur,type,vol,delay){ if(this.muted||!this.ctx) return; const t=this.ctx.currentTime+(delay||0); const o=this.ctx.createOscillator(); const g=this.ctx.createGain(); o.type=type||"sine"; o.frequency.setValueAtTime(freq,t); g.gain.setValueAtTime(vol||0.2,t); g.gain.exponentialRampToValueAtTime(0.0001,t+dur); o.connect(g); g.connect(this.ctx.destination); o.start(t); o.stop(t+dur); },
+    cast(){ this.tone(600,0.1,"triangle",0.12); this.tone(900,0.12,"triangle",0.12,0.08); },
+    splash(){ this.tone(300,0.15,"sine",0.18); },
+    catch(){ [523,784].forEach((f,i)=>this.tone(f,0.12,"square",0.16,i*0.07)); },
+    junk(){ this.tone(160,0.2,"sawtooth",0.16); },
+    tick(){ this.tone(880,0.03,"square",0.06); },
+    win(){ [523,659,784,1046].forEach((f,i)=>this.tone(f,0.16,"triangle",0.2,i*0.09)); },
+    levelUp(){ [392,523,659,784].forEach((f,i)=>this.tone(f,0.15,"triangle",0.2,i*0.09)); },
+    toggle(){ this.muted=!this.muted; try{ localStorage.setItem("pf-muted",this.muted?"1":"0"); }catch(e){} return this.muted; }
+  };
+
+  let state = "start";
+  let level = 1;
+  let score = 0;
+  let caught = 0;
+  let fishes = [];
+  let casting = false;
+  let timeLeft = 0;
+  let timerInterval = null;
+  let shakeTimer = 0;
+
+  function rand(a,b){ return Math.random()*(b-a)+a; }
+  function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+
+  function cfgFor(lv){
+    return {
+      count: Math.min(2 + lv, 7),
+      speed: 2.4 - lv*0.16,
+      time: Math.max(14, 24 - lv),
+      junk: level >= 3 ? Math.min(1 + Math.floor(level/3), 3) : 0,
+      goal: 2 + lv
+    };
+  }
+
+  function makeFish(cfg){
+    const el = document.createElement("div");
+    el.className = "fish";
+    const isJunk = Math.random() < (cfg.junk / (cfg.count + cfg.junk));
+    el.textContent = isJunk ? shuffle(JUNK.slice())[0] : FISH[Math.floor(Math.random()*FISH.length)];
+    el.dataset.type = isJunk ? "junk" : "fish";
+    const top = rand(64, 88);
+    el.style.top = top + "%";
+    el.dataset.phase = 0;
+    el.dataset.dir = Math.random() < 0.5 ? 1 : -1;
+    el.dataset.homeX = Math.random() * 100;
+    el.style.display = "none";
+    game.appendChild(el);
+    return { el, isJunk, top, alive: true };
+  }
+
+  function spawnFish(){
+    const cfg = cfgFor(level);
+    clearFishes();
+    for(let i=0;i<cfg.count;i++) fishes.push(makeFish(cfg));
+    for(const f of fishes){
+      f.el.style.display = "block";
+      f.el.style.left = f.el.dataset.homeX + "%";
+      f.el.style.animationDuration = cfg.speed + "s";
+      f.el.style.animationDelay = (-Math.random()*cfg.speed) + "s";
+      f.el.classList.add("swim");
+    }
+  }
+
+  function clearFishes(){
+    fishes.forEach(f => { if(f.el && f.el.parentNode) f.el.parentNode.removeChild(f.el); });
+    fishes = [];
+  }
+
+  function cast(){
+    if(state!=="playing" || casting) return;
+    Sound.ensure();
+    Sound.cast();
+    rod.classList.add("cast");
+    Sound.splash();
+    setTimeout(() => {
+      if(state!=="playing"){ rod.classList.remove("cast"); return; }
+      const wh = game.getBoundingClientRect();
+      const hookRect = hookBob.getBoundingClientRect();
+      const cx = hookRect.left - wh.left + hookRect.width/2;
+      const cy = hookRect.top - wh.top + hookRect.height/2;
+      const w = wh.width, h = wh.height;
+      // Cercar qué pez está cerca del anzuelo
+      const near = fishes.filter(f=>f.alive).find(f => {
+        const fr = f.el.getBoundingClientRect();
+        const fx = fr.left - wh.left + fr.width/2;
+        const fy = fr.top - wh.top + fr.height/2;
+        return Math.abs(fx-cx) < (w*0.10) && (fy<cy+30 && fy>cy-60) && f.top>62 && f.top<86;
+      });
+      if(near){
+        catchFish(near, cx, cy);
+      }
+      rod.classList.remove("cast");
+    }, 360);
+  }
+
+  function catchFish(f, cx, cy){
+    f.alive = false;
+    f.el.classList.remove("swim");
+    f.el.classList.add("caught");
+    if(f.isJunk){
+      score += JUNK_PENALTY;
+      if(score<0) score = 0;
+      Sound.junk();
+      floatText("💥 " + JUNK_PENALTY, cy, cx, "#ff5b5b");
+    } else {
+      score += 10;
+      caught++;
+      Sound.catch();
+      floatText("+10 ⤴", cy, cx);
+      if(caught >= cfgFor(level).goal && level < 9) completeLevel();
+    }
+    elScore.textContent = score;
+    elGoal.textContent = (level>=9?"∞":cfgFor(level).goal - caught) + "/" + cfgFor(level).goal;
+    setTimeout(() => { f.el.style.display = "none"; }, 400);
+  }
+
+  function floatText(txt, y, x, color){
+    const d = document.createElement("div");
+    d.className = "float-score";
+    d.textContent = txt;
+    if(color) d.style.color = color;
+    d.style.left = (x-20) + "px";
+    d.style.top = (y-10) + "px";
+    game.appendChild(d);
+    setTimeout(()=>d.remove(), 900);
+  }
+
+  function completeLevel(){
+    clearInterval(timerInterval);
+    state = "level";
+    level++;
+    elLevel.textContent = level;
+    setTimeout(() => {
+      Sound.levelUp();
+      document.getElementById("level-title").textContent = "⭐ ¡Nivel " + level + "! ⭐";
+      document.getElementById("level-desc").textContent = "Objetivo: " + cfgFor(level).goal + " peces · más rápido y más botas";
+      screenLevel.classList.remove("hidden");
+    }, 500);
+  }
+
+  function nextLevel(){
+    Sound.ensure();
+    caught = 0;
+    elGoal.textContent = cfgFor(level).goal + "/" + cfgFor(level).goal;
+    screenLevel.classList.add("hidden");
+    spawnFish();
+    startTimer(cfgFor(level).time);
+    state = "playing";
+  }
+
+  function finishGame(){
+    clearInterval(timerInterval);
+    state = "gameover";
+    if (window.CGBridge) { CGBridge.gameplayStop(); CGBridge.showMidgameAd(); }
+    if(score > best){ best = score; saveBest(); }
+    elFinalScore.textContent = "Puntuación final: " + score;
+    elBestOver.textContent = score >= best && score > 0 ? "🏆 ¡Nuevo récord! " + best : "Récord: " + best;
+    document.getElementById("end-tagline").textContent = score >= 100 ? "🐟 ¡Eres un pescador experto!" : "🎣 ¡Sigue practicando y pescarás más!";
+    screenOver.classList.remove("hidden");
+  }
+
+  function startTimer(secs){
+    timeLeft = secs;
+    elTimer.textContent = timeLeft + "s";
+    clearInterval(timerInterval);
+    timerInterval = setInterval(() => {
+      timeLeft--;
+      elTimer.textContent = timeLeft + "s";
+      if(level>=4 && timeLeft<=5) Sound.tick();
+      if(timeLeft<=0){ clearInterval(timerInterval); finishGame(); }
+    }, 1000);
+  }
+
+  function startGame(){
+    Sound.ensure();
+    flushWait();
+    if (window.CGBridge) CGBridge.gameplayStart();
+    level = 1;
+    score = 0;
+    caught = 0;
+    elLevel.textContent = "1";
+    elScore.textContent = "0";
+    elGoal.textContent = cfgFor(level).goal + "/" + cfgFor(level).goal;
+    screenStart.classList.add("hidden");
+    screenOver.classList.add("hidden");
+    screenLevel.classList.add("hidden");
+    spawnFish();
+    startTimer(cfgFor(level).time);
+    state = "playing";
+  }
+
+  function showWait(msg){
+    const w = document.getElementById("screen-wait");
+    w.textContent = msg;
+    w.classList.remove("hidden");
+  }
+  function hideWait(){ document.getElementById("screen-wait").classList.add("hidden"); }
+  function flushWait(){ hideWait(); }
+
+  function toMenu(){
+    clearInterval(timerInterval);
+    clearFishes();
+    state = "start";
+    screenStart.classList.remove("hidden");
+    screenOver.classList.add("hidden");
+    screenLevel.classList.add("hidden");
+    hideWait();
+    elBestStart.textContent = best > 0 ? "🏆 Récord: " + best : "";
+  }
+
+  game.addEventListener("touchstart", (e)=>{ e.preventDefault(); cast(); }, { passive:false });
+  game.addEventListener("mousedown", () => { cast(); });
+
+  document.getElementById("btn-start").addEventListener("click", startGame);
+  document.addEventListener("visibilitychange", () => {
+    if(document.hidden && state === "playing"){ showWait("⏸️ Pausa"); clearInterval(timerInterval); if (window.CGBridge) CGBridge.gameplayStop(); }
+  });
+  document.getElementById("btn-restart").addEventListener("click", startGame);
+  document.getElementById("btn-next").addEventListener("click", nextLevel);
+  document.getElementById("btn-over-home").addEventListener("click", toMenu);
+  document.addEventListener("visibilitychange", () => {
+    if(document.hidden && state === "playing"){ showWait("⏸️ Pausa"); clearInterval(timerInterval); }
+  });
+
+  const btnSound = document.getElementById("btn-sound");
+  function paintSoundBtn(){ btnSound.textContent = Sound.muted ? "🔇" : "🔊"; }
+  btnSound.addEventListener("click", () => { Sound.ensure(); Sound.toggle(); paintSoundBtn(); });
+  paintSoundBtn();
+
+  elBestStart.textContent = best > 0 ? "🏆 Récord: " + best : "";
+  </script>
+
+<script>
+// ===== WIDGET VIP COMÚN (juegos Mauro) =====
+// Inyectado en cada juego. Conecta con el worker de pagos
+// (pagos-mauro.maurojuegos.workers.dev) y activa VIP por localStorage.
+(function () {
+  if (window.__vipWidgetLoaded) return;
+  window.__vipWidgetLoaded = true;
+
+  var STORAGE_KEY = "jm-vip-" + (window.location.pathname.split("/").filter(Boolean).pop() || "juego");
+  var PAYMENT_URL = "https://pagos-mauro.maurojuegos.workers.dev";
+  var isVip = false;
+  try { isVip = localStorage.getItem(STORAGE_KEY) === "1"; } catch (e) {}
+
+  // --- Estilos ---
+  var css = ".__vip-fab{position:fixed;bottom:16px;right:16px;z-index:99998;background:linear-gradient(135deg,#f6d365,#fda085);color:#5a3dc8;border:none;border-radius:50px;padding:12px 20px;font:800 15px/1 system-ui;box-shadow:0 6px 20px rgba(0,0,0,.35);cursor:pointer;display:flex;align-items:center;gap:8px;transition:transform .2s}.__vip-fab:hover{transform:scale(1.08)}.__vip-fab.vip-on{background:linear-gradient(135deg,#a8e063,#56ab2f);color:#fff}";
+  css += ".__vip-modal{position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;padding:16px}.__vip-modal.open{display:flex}";
+  css += ".__vip-card{background:#fff;border-radius:20px;max-width:380px;width:100%;padding:24px;text-align:center;font:400 15px/1.5 system-ui;color:#1d3557;box-shadow:0 20px 60px rgba(0,0,0,.4);max-height:90vh;overflow-y:auto;position:relative}";
+  css += ".__vip-card h3{margin:0 0 6px;font-size:24px;color:#5a3dc8}";
+  css += ".__vip-card .price{font-size:28px;font-weight:800;color:#e07b00;margin:8px 0}";
+  css += ".__vip-card ul{text-align:left;padding-left:20px;margin:12px 0}";
+  css += ".__vip-card li{margin:5px 0}";
+  css += ".__vip-btn{background:linear-gradient(135deg,#5a3dc8,#7f5af0);color:#fff;border:none;border-radius:50px;padding:14px 28px;font:800 16px/1 system-ui;cursor:pointer;width:100%;margin-top:8px}";
+  css += ".__vip-btn:disabled{opacity:.6;cursor:wait}";
+  css += ".__vip-close{position:absolute;top:10px;right:14px;background:none;border:none;font-size:24px;cursor:pointer;color:#888}";
+  css += ".__vip-msg{margin-top:10px;font-size:13px;color:#999;min-height:18px}";
+  var style = document.createElement("style");
+  style.textContent = css;
+  document.head.appendChild(style);
+
+  // --- DOM ---
+  var fab = document.createElement("button");
+  fab.className = "__vip-fab" + (isVip ? " vip-on" : "");
+  fab.innerHTML = isVip ? "👑 VIP ACTIVO" : "👑 VIP";
+  fab.title = "VIP: sin anuncios + gemas x2 + extras";
+  document.body.appendChild(fab);
+
+  var modal = document.createElement("div");
+  modal.className = "__vip-modal";
+  modal.innerHTML =
+    '<div class="__vip-card">' +
+      '<button class="__vip-close" aria-label="Cerrar">✕</button>' +
+      '<h3>👑 VIP</h3>' +
+      '<div class="price">ARS $5.000 <span style="font-size:13px;color:#888">(pago único)</span></div>' +
+      '<ul>' +
+        '<li>🚫 Sin anuncios</li>' +
+        '<li>💎 Gemas x2 en cada partida</li>' +
+        '<li>🎨 Skin legendaria exclusiva</li>' +
+        '<li>⚡ Modo Contrarreloj</li>' +
+        '<li>🎁 Extras futuros gratis</li>' +
+      '</ul>' +
+      '<button class="__vip-btn">Pagar con MercadoPago</button>' +
+      '<div class="__vip-msg"></div>' +
+    '</div>';
+  document.body.appendChild(modal);
+
+  var btn = modal.querySelector(".__vip-btn");
+  var msg = modal.querySelector(".__vip-msg");
+  var closeBtn = modal.querySelector(".__vip-close");
+
+  function setVip() {
+    isVip = true;
+    try { localStorage.setItem(STORAGE_KEY, "1"); } catch (e) {}
+    fab.className = "__vip-fab vip-on";
+    fab.innerHTML = "👑 VIP ACTIVO";
+    modal.classList.remove("open");
+    // Intenta ocultar anuncios AdSense si existen
+    try {
+      document.querySelectorAll("ins.adsbygoogle").forEach(function (el) {
+        el.style.display = "none";
+      });
+    } catch (e) {}
+  }
+
+  fab.addEventListener("click", function () {
+    if (isVip) { modal.classList.remove("open"); return; }
+    modal.classList.add("open");
+  });
+  closeBtn.addEventListener("click", function () { modal.classList.remove("open"); });
+  modal.addEventListener("click", function (e) { if (e.target === modal) modal.classList.remove("open"); });
+
+  btn.addEventListener("click", async function () {
+    if (isVip) return;
+    btn.disabled = true;
+    btn.textContent = "Redirigiendo a MercadoPago...";
+    msg.textContent = "";
+    try {
+      var resp = await fetch(PAYMENT_URL + "/create-preference", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ producto: "vip" }),
+      });
+      var data = await resp.json();
+      if (!resp.ok || !data.init_point) throw new Error(data.error || "Error");
+      window.open(data.init_point, "_blank", "noopener");
+      msg.textContent = "Si ya pagaste, volvé a esta página y se activa solo ✓";
+    } catch (err) {
+      msg.textContent = "Pago no disponible ahora, intentá en un momento";
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Pagar con MercadoPago";
+    }
+  });
+
+  // Retorno de MercadoPago (back_url con ?pago=ok)
+  try {
+    var params = new URLSearchParams(window.location.search);
+    if (params.get("pago") === "ok") {
+      setVip();
+      history.replaceState(null, "", window.location.pathname);
+    }
+  } catch (e) {}
+})();
+</script>
+  <script>window.GamePixConfig = { lifecycle: "manual" };</script>
+  <script src="https://integration.gamepix.com/sdk/v3/gamepix.sdk.js"></script>
+  <script src="gamepix-v3-bridge.js"></script>
+  <script src="cg-sdk-bridge.js"></script>
+</body>
+</html>

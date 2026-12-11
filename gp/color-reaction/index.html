@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#6a4ce0">
+  <meta name="description" content="Reacción de Colores: juego de reflejos y colores para niños. Toca el círculo del color correcto antes de que se acabe el tiempo, velocidad creciente. Sin dependencias, gratis.">
+  <title>Reacción de Colores ⚡ — Juego de Reflejos para Niños</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%A1%3C/text%3E%3C/svg%3E">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { height: 100%; }
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: linear-gradient(180deg, #b49bff 0%, #7f5af0 50%, #5a3dc8 100%);
+      min-height: 100vh; display: flex; justify-content: center; overflow: hidden;
+      touch-action: manipulation; user-select: none; -webkit-user-select: none;
+    }
+    .page {
+      display: flex; flex-direction: column; align-items: center;
+      width: 100%; max-width: 460px; min-height: 100vh; padding: 10px; gap: 8px;
+    }
+    .hud {
+      display: flex; align-items: center; gap: 4px; width: 100%;
+      background: rgba(255,255,255,0.95); border-radius: 16px; padding: 6px 8px;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.18); flex-shrink: 0;
+    }
+    .hud-block { display: flex; flex-direction: column; align-items: center; flex: 1; min-width: 0; }
+    .hud-label { font-size: 0.6rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: #6b7b8c; }
+    .hud-value { font-weight: 800; color: #1d3557; font-size: 1.0rem; line-height: 1.15; white-space: nowrap; }
+    #score { color: #7f5af0; }
+    #round { color: #2e7d32; }
+    #timer { color: #e63946; font-variant-numeric: tabular-nums; }
+    .hud-btns { display: flex; gap: 6px; }
+    .btn-icon {
+      border: none; background: #eeeafb; border-radius: 10px; width: 38px; height: 38px;
+      font-size: 1.05rem; cursor: pointer; transition: transform 0.12s ease, background 0.12s ease;
+    }
+    .btn-icon:active { transform: scale(0.92); background: #e0d9f7; }
+
+    #game-wrap {
+      position: relative; width: 100%; max-width: 420px; aspect-ratio: 420 / 620;
+      border-radius: 20px; overflow: hidden; box-shadow: 0 12px 34px rgba(0,0,0,0.30);
+      flex-shrink: 0; display: flex; flex-direction: column;
+      background: linear-gradient(160deg, #9a7bff 0%, #6f4ae0 55%, #4c2fa8 100%);
+    }
+    .prompt {
+      padding: 26px 20px 16px; text-align: center; color: #fff;
+    }
+    .prompt .q { font-size: 2.4rem; font-weight: 800; text-shadow: 0 3px 0 rgba(0,0,0,0.25); }
+    .prompt .hint { font-size: 1rem; margin-top: 6px; opacity: 0.92; }
+    #color-word {
+      display: inline-block; padding: 4px 18px; border-radius: 12px; margin-top: 10px;
+      font-size: 1.5rem; font-weight: 800; color: #fff;
+      background: rgba(0,0,0,0.22); text-transform: uppercase;
+    }
+    .field {
+      position: relative; flex: 1; margin: 4px 16px 24px; border-radius: 16px;
+      background: rgba(0,0,0,0.16);
+    }
+    .target {
+      position: absolute; top: 50%; left: 50%; width: 86px; height: 86px; border-radius: 50%;
+      transform: translate(-50%,-50%); border: 4px solid rgba(255,255,255,0.85);
+      box-shadow: 0 6px 16px rgba(0,0,0,0.3);
+      transition: transform 0.12s ease;
+    }
+    .target.active { animation: pulse 0.5s ease-in-out infinite alternate; }
+    @keyframes pulse { from { transform: translate(-50%,-50%) scale(1); } to { transform: translate(-50%,-50%) scale(1.12); } }
+    .distractors {
+      position: absolute; inset: 0;
+    }
+    .dot {
+      position: absolute; width: 54px; height: 54px; border-radius: 50%;
+      border: 3px solid rgba(255,255,255,0.7); box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+      cursor: pointer; transition: transform 0.12s ease;
+    }
+    .dot:active { transform: scale(0.88); }
+    .float-msg {
+      position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%);
+      font-size: 3.4rem; font-weight: 900; pointer-events: none; z-index: 5; text-align: center;
+      text-shadow: 0 4px 0 rgba(0,0,0,0.3);
+      animation: popMsg 0.7s ease forwards;
+    }
+    @keyframes popMsg { 0% { transform: translate(-50%,-50%) scale(0.4); opacity: 0; } 30% { opacity: 1; } 100% { transform: translate(-50%,-50%) scale(1.4); opacity: 0; } }
+
+    .overlay {
+      position: absolute; inset: 0; z-index: 8; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 12px; padding: 18px; text-align: center;
+      color: #fff; background: rgba(32,18,70,0.8); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+    }
+    .overlay.hidden { display: none; }
+    .overlay h1 { font-size: 1.8rem; text-shadow: 0 3px 0 rgba(0,0,0,0.25); }
+    .overlay h2 { font-size: 1.5rem; text-shadow: 0 3px 0 rgba(0,0,0,0.25); }
+    .tagline { font-size: 0.95rem; font-weight: 600; line-height: 1.4; }
+    .rules { list-style: none; background: rgba(255,255,255,0.12); border-radius: 14px; padding: 10px 16px; font-size: 0.85rem; line-height: 1.7; text-align: left; }
+    .final-score { font-size: 1.1rem; font-weight: 700; background: rgba(255,255,255,0.14); border-radius: 12px; padding: 10px 18px; }
+    .best { font-size: 0.82rem; font-weight: 600; color: #ffe66d; min-height: 1em; }
+    .btn-play {
+      border: none; cursor: pointer; font-family: inherit; font-size: 1.15rem; font-weight: 800; color: #fff;
+      background: linear-gradient(180deg, #ff9f43 0%, #ee5a24 100%);
+      padding: 14px 34px; border-radius: 999px; box-shadow: 0 6px 0 #b83b0b, 0 10px 18px rgba(0,0,0,0.25);
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+    }
+    .btn-play:active { transform: translateY(5px); box-shadow: 0 1px 0 #b83b0b, 0 4px 10px rgba(0,0,0,0.25); }
+    .btn-play.btn-ghost { background: rgba(255,255,255,0.16); box-shadow: 0 4px 0 rgba(0,0,0,0.25), 0 8px 14px rgba(0,0,0,0.2); font-size: 0.95rem; padding: 11px 24px; }
+
+    .footer { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; flex-shrink: 0; }
+    .ad-slot {
+      width: 100%; max-width: 420px; min-height: 64px; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 2px; background: rgba(255,255,255,0.9);
+      border: 2px dashed #d0c4f0; border-radius: 12px; font-size: 0.82rem; color: #6b5e95;
+    }
+    .ad-placeholder { font-weight: 800; letter-spacing: 2px; }
+    .ad-badge { font-size: 0.68rem; font-weight: 800; color: #e63946; background: #ffe6e9; padding: 1px 8px; border-radius: 999px; font-family: monospace; }
+    .credits { font-size: 0.72rem; color: rgba(255,255,255,0.9); font-weight: 600; }
+    @media (max-width: 360px) {
+      .overlay h1 { font-size: 1.5rem; }
+      .rules { font-size: 0.78rem; }
+      .target { width: 70px; height: 70px; }
+      .dot { width: 44px; height: 44px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+
+    <header class="hud">
+      <div class="hud-block">
+        <span class="hud-label">Ronda</span>
+        <span class="hud-value" id="round">1</span>
+      </div>
+      <div class="hud-block">
+        <span class="hud-label">Aciertos</span>
+        <span class="hud-value" id="streak">0</span>
+      </div>
+      <div class="hud-block">
+        <span class="hud-label">Puntos</span>
+        <span class="hud-value" id="score">0</span>
+      </div>
+      <div class="hud-block">
+        <span class="hud-label">Tiempo</span>
+        <span class="hud-value" id="timer">2.0s</span>
+      </div>
+      <div class="hud-btns">
+        <button class="btn-icon" id="btn-sound" aria-label="Activar o silenciar sonido">🔊</button>
+      </div>
+    </header>
+
+    <main id="game-wrap">
+      <div class="prompt">
+        <p class="q" id="question">¿Toca el círculo del color…?</p>
+        <p class="hint">Lee el color de la palabra, no la palabra</p>
+        <div id="color-word">ROJO</div>
+      </div>
+
+      <div class="field" id="field">
+        <div class="distractors" id="distractors"></div>
+        <div class="target" id="target"></div>
+      </div>
+
+      <div class="overlay" id="screen-start">
+        <h1>⚡ Reacción de Colores</h1>
+        <p class="tagline">¡Toca el círculo del color correcto antes de que se acabe el tiempo!</p>
+        <ul class="rules">
+          <li>🎨 Fíjate en el <b>color</b> del texto de la palabra</li>
+          <li>👆 Toca el círculo central del mismo color</li>
+          <li>⏱️ Cada ronda dura menos tiempo</li>
+          <li>🔥 Aciertos seguidos = más puntos</li>
+        </ul>
+        <button class="btn-play" id="btn-start">▶ ¡Jugar!</button>
+        <p class="best" id="best-start"></p>
+      </div>
+
+      <div class="overlay hidden" id="screen-over">
+        <h2>🏁 ¡Fin de la partida!</h2>
+        <p class="final-score" id="final-score"></p>
+        <p class="best" id="best-over"></p>
+        <p class="tagline" id="end-tagline">¡Buenos reflejos!</p>
+        <button class="btn-play" id="btn-restart">🔄 Jugar de nuevo</button>
+        <button class="btn-play btn-ghost" id="btn-over-home">🏠 Menú</button>
+      </div>
+
+      <div class="overlay hidden" id="screen-wait"></div>
+    </main>
+
+    <footer class="footer">
+      <!-- ============================================================ -->
+      <!-- TODO_ADSENSE_AQUI: espacio de publicidad (footer) -->
+      <!-- 1) Reemplaza ca-pub-XXXX por tu Google Publisher ID y descomenta: -->
+      <!--
+      <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-XXXX"
+           crossorigin="anonymous"></script>
+      -->
+      <!-- 2) Sustituye el contenido de #ad-slot por tu anuncio, por ejemplo: -->
+      <!--
+      <ins class="adsbygoogle"
+           style="display:block"
+           data-ad-client="ca-pub-XXXX"
+           data-ad-slot="1234567890"
+           data-ad-format="auto"
+           data-full-width-responsive="true"></ins>
+      <script> (adsbygoogle = window.adsbygoogle || []).push({}); </script>
+      -->
+      <!-- ============================================================ -->
+      <div class="ad-slot" id="ad-slot">
+        <span class="ad-placeholder">PUBLICIDAD · AD SPACE</span>
+        <span class="ad-badge" id="ad-tag">TODO_ADSENSE_AQUI</span>
+      </div>
+      <p class="credits">Reacción de Colores © 2026 · HTML5 puro, sin dependencias · Listo para GitHub Pages</p>
+    </footer>
+
+  </div>
+
+  <script>
+  "use strict";
+
+  const COLORS = [
+    { name: "rojo", color: "#e63946", label: "ROJO" },
+    { name: "azul", color: "#3498db", label: "AZUL" },
+    { name: "verde", color: "#2ecc71", label: "VERDE" },
+    { name: "amarillo", color: "#f1c40f", label: "AMARILLO" },
+    { name: "naranja", color: "#e67e22", label: "NARANJA" },
+    { name: "rosa", color: "#e84393", label: "ROSA" },
+    { name: "morado", color: "#8e44ad", label: "MORADO" }
+  ];
+
+  const field = document.getElementById("field");
+  const target = document.getElementById("target");
+  const distractorsEl = document.getElementById("distractors");
+  const elRound = document.getElementById("round");
+  const elStreak = document.getElementById("streak");
+  const elScore = document.getElementById("score");
+  const elTimer = document.getElementById("timer");
+  const elQuestion = document.getElementById("question");
+  const elColorWord = document.getElementById("color-word");
+  const elBestStart = document.getElementById("best-start");
+  const elBestOver = document.getElementById("best-over");
+  const elFinalScore = document.getElementById("final-score");
+  const screenStart = document.getElementById("screen-start");
+  const screenOver = document.getElementById("screen-over");
+
+  let best = (function(){ try { return parseInt(localStorage.getItem("rc-best")||"0",10)||0; } catch(e){ return 0; }})();
+  function saveBest(){ try { localStorage.setItem("rc-best", String(best)); } catch(e){} }
+
+  const Sound = {
+    ctx: null,
+    muted: (function(){ try { return localStorage.getItem("rc-muted")==="1"; } catch(e){ return false; } })(),
+    ensure(){ if(!this.ctx){ const AC = window.AudioContext||window.webkitAudioContext; if(AC) this.ctx=new AC(); } if(this.ctx&&this.ctx.state==="suspended") this.ctx.resume(); },
+    tone(freq,dur,type,vol,delay){ if(this.muted||!this.ctx) return; const t=this.ctx.currentTime+(delay||0); const o=this.ctx.createOscillator(); const g=this.ctx.createGain(); o.type=type||"sine"; o.frequency.setValueAtTime(freq,t); g.gain.setValueAtTime(vol||0.2,t); g.gain.exponentialRampToValueAtTime(0.0001,t+dur); o.connect(g); g.connect(this.ctx.destination); o.start(t); o.stop(t+dur); },
+    correct(){ [523,784].forEach((f,i)=>this.tone(f,0.1,"square",0.15,i*0.07)); },
+    wrong(){ this.tone(150,0.22,"sawtooth",0.16); },
+    tick(){ this.tone(880,0.03,"square",0.06); },
+    timeout(){ this.tone(300,0.4,"sawtooth",0.15); },
+    win(){ [523,659,784,1046].forEach((f,i)=>this.tone(f,0.16,"triangle",0.22,i*0.09)); },
+    toggle(){ this.muted=!this.muted; try{ localStorage.setItem("rc-muted",this.muted?"1":"0"); }catch(e){} return this.muted; }
+  };
+
+  let state = "start";
+  let round = 0;
+  let score = 0;
+  let streak = 0;
+  let answerColor = null;
+  let roundTimer = null;
+  let timeLeft = 0;
+  let locked = true;
+
+  function rand(a,b){ return Math.random()*(b-a)+a; }
+  function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+
+  // El tiempo por ronda decrece con la velocidad creciente
+  function timeFor(r){ return Math.max(0.8, 2.2 - (r-1)*0.09); }
+
+  function newRound(){
+    locked = true;
+    round++;
+    elRound.textContent = round;
+    const time = timeFor(round);
+    elTimer.textContent = time.toFixed(1) + "s";
+    elTimer.style.color = "#e63946";
+
+    answerColor = COLORS[Math.floor(Math.random()*COLORS.length)];
+    target.style.background = answerColor.color;
+    target.classList.add("active");
+
+    // palabra: el texto de la palabra puede ser de otro color (confusión)
+    const wordColor = COLORS[Math.floor(Math.random()*COLORS.length)];
+    elColorWord.textContent = wordColor.label;
+    elColorWord.style.color = answerColor.color;
+    elQuestion.textContent = "¿Toca el círculo " + answerColor.name + "?";
+
+    // distractores
+    distractorsEl.innerHTML = "";
+    const others = shuffle(COLORS.filter(c=>c.name!==answerColor.name)).slice(0,4);
+    others.forEach(c => {
+      const d = document.createElement("div");
+      d.className = "dot";
+      d.style.background = c.color;
+      d.style.left = rand(6,72) + "%";
+      d.style.top = rand(10,72) + "%";
+      d.dataset.wrong = "1";
+      d.addEventListener("click", (e)=>{ e.stopPropagation(); onPick(c); });
+      distractorsEl.appendChild(d);
+    });
+
+    target.removeEventListener("click", targetHandler);
+    target.addEventListener("click", targetHandler);
+
+    startRoundTimer(time);
+    locked = false;
+  }
+
+  function targetHandler(){ onPick(answerColor); }
+
+  function startRoundTimer(time){
+    clearInterval(roundTimer);
+    timeLeft = time;
+    const step = 0.05;
+    roundTimer = setInterval(() => {
+      timeLeft -= step;
+      elTimer.textContent = Math.max(0, timeLeft).toFixed(1) + "s";
+      if(timeLeft <= 0.5 && timeLeft > 0) Sound.tick();
+      if(state!=="playing"){ clearInterval(roundTimer); return; }
+      if(timeLeft <= 0){
+        clearInterval(roundTimer);
+        onTimeout();
+      }
+    }, step*1000);
+  }
+
+  function onPick(c){
+    if(state!=="playing" || locked || !answerColor) return;
+    Sound.ensure();
+    if(c.name === answerColor.name){
+      locked = true;
+      clearInterval(roundTimer);
+      streak++;
+      elStreak.textContent = streak;
+      const gained = 10 + Math.min(streak-1, 5)*5;
+      score += gained;
+      elScore.textContent = score;
+      Sound.correct();
+      showMsg("✅ +" + gained, "#2ecc71");
+      setTimeout(newRound, 450);
+    } else {
+      Sound.wrong();
+      showMsg("❌", "#ff5b5b");
+      failGame();
+    }
+  }
+
+  function onTimeout(){
+    if(state!=="playing") return;
+    Sound.timeout();
+    showMsg("⏰", "#ffd24d");
+    failGame();
+  }
+
+  function showMsg(txt, color){
+    const m = document.createElement("div");
+    m.className = "float-msg";
+    m.textContent = txt;
+    m.style.color = color;
+    field.appendChild(m);
+    setTimeout(()=>m.remove(), 750);
+  }
+
+  function failGame(){
+    locked = true;
+    clearInterval(roundTimer);
+    setTimeout(()=>{ finishGame(); }, 700);
+  }
+
+  function finishGame(){
+    clearInterval(roundTimer);
+    state = "gameover";
+    if (window.CGBridge) { CGBridge.gameplayStop(); CGBridge.showMidgameAd(); }
+    if(score > best){ best = score; saveBest(); }
+    elFinalScore.textContent = "Puntuación final: " + score + " (ronda " + round + ")";
+    elBestOver.textContent = score >= best && score > 0 ? "🏆 ¡Nuevo récord! " + best : "Récord: " + best;
+    document.getElementById("end-tagline").textContent = score >= 150 ? "🏆 ¡Tienes reflejos de superhéroe!" : score >= 60 ? "⚡ ¡Muy buenos reflejos!" : "🎯 ¡Sigue entrenando tus reflejos!";
+    screenOver.classList.remove("hidden");
+  }
+
+  function startGame(){
+    Sound.ensure();
+    flushWait();
+    if (window.CGBridge) CGBridge.gameplayStart();
+    round = 0;
+    score = 0;
+    streak = 0;
+    elScore.textContent = "0";
+    elStreak.textContent = "0";
+    elRound.textContent = "1";
+    screenStart.classList.add("hidden");
+    screenOver.classList.add("hidden");
+    state = "playing";
+    newRound();
+  }
+
+  function showWait(msg){
+    const w = document.getElementById("screen-wait");
+    w.textContent = msg;
+    w.classList.remove("hidden");
+  }
+  function hideWait(){ document.getElementById("screen-wait").classList.add("hidden"); }
+  function flushWait(){ hideWait(); }
+
+  function toMenu(){
+    clearInterval(roundTimer);
+    state = "start";
+    screenStart.classList.remove("hidden");
+    screenOver.classList.add("hidden");
+    hideWait();
+    elBestStart.textContent = best > 0 ? "🏆 Récord: " + best : "";
+  }
+
+  document.getElementById("btn-start").addEventListener("click", startGame);
+  document.getElementById("btn-restart").addEventListener("click", startGame);
+  document.getElementById("btn-over-home").addEventListener("click", toMenu);
+  document.addEventListener("visibilitychange", () => {
+    if(document.hidden && state === "playing"){ showWait("⏸️ Pausa"); clearInterval(roundTimer); locked=true; if (window.CGBridge) CGBridge.gameplayStop(); }
+  });
+
+  const btnSound = document.getElementById("btn-sound");
+  function paintSoundBtn(){ btnSound.textContent = Sound.muted ? "🔇" : "🔊"; }
+  btnSound.addEventListener("click", () => { Sound.ensure(); Sound.toggle(); paintSoundBtn(); });
+  paintSoundBtn();
+
+  elBestStart.textContent = best > 0 ? "🏆 Récord: " + best : "";
+  </script>
+
+<script>
+// ===== WIDGET VIP COMÚN (juegos Mauro) =====
+// Inyectado en cada juego. Conecta con el worker de pagos
+// (pagos-mauro.maurojuegos.workers.dev) y activa VIP por localStorage.
+(function () {
+  if (window.__vipWidgetLoaded) return;
+  window.__vipWidgetLoaded = true;
+
+  var STORAGE_KEY = "jm-vip-" + (window.location.pathname.split("/").filter(Boolean).pop() || "juego");
+  var PAYMENT_URL = "https://pagos-mauro.maurojuegos.workers.dev";
+  var isVip = false;
+  try { isVip = localStorage.getItem(STORAGE_KEY) === "1"; } catch (e) {}
+
+  // --- Estilos ---
+  var css = ".__vip-fab{position:fixed;bottom:16px;right:16px;z-index:99998;background:linear-gradient(135deg,#f6d365,#fda085);color:#5a3dc8;border:none;border-radius:50px;padding:12px 20px;font:800 15px/1 system-ui;box-shadow:0 6px 20px rgba(0,0,0,.35);cursor:pointer;display:flex;align-items:center;gap:8px;transition:transform .2s}.__vip-fab:hover{transform:scale(1.08)}.__vip-fab.vip-on{background:linear-gradient(135deg,#a8e063,#56ab2f);color:#fff}";
+  css += ".__vip-modal{position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;padding:16px}.__vip-modal.open{display:flex}";
+  css += ".__vip-card{background:#fff;border-radius:20px;max-width:380px;width:100%;padding:24px;text-align:center;font:400 15px/1.5 system-ui;color:#1d3557;box-shadow:0 20px 60px rgba(0,0,0,.4);max-height:90vh;overflow-y:auto;position:relative}";
+  css += ".__vip-card h3{margin:0 0 6px;font-size:24px;color:#5a3dc8}";
+  css += ".__vip-card .price{font-size:28px;font-weight:800;color:#e07b00;margin:8px 0}";
+  css += ".__vip-card ul{text-align:left;padding-left:20px;margin:12px 0}";
+  css += ".__vip-card li{margin:5px 0}";
+  css += ".__vip-btn{background:linear-gradient(135deg,#5a3dc8,#7f5af0);color:#fff;border:none;border-radius:50px;padding:14px 28px;font:800 16px/1 system-ui;cursor:pointer;width:100%;margin-top:8px}";
+  css += ".__vip-btn:disabled{opacity:.6;cursor:wait}";
+  css += ".__vip-close{position:absolute;top:10px;right:14px;background:none;border:none;font-size:24px;cursor:pointer;color:#888}";
+  css += ".__vip-msg{margin-top:10px;font-size:13px;color:#999;min-height:18px}";
+  var style = document.createElement("style");
+  style.textContent = css;
+  document.head.appendChild(style);
+
+  // --- DOM ---
+  var fab = document.createElement("button");
+  fab.className = "__vip-fab" + (isVip ? " vip-on" : "");
+  fab.innerHTML = isVip ? "👑 VIP ACTIVO" : "👑 VIP";
+  fab.title = "VIP: sin anuncios + gemas x2 + extras";
+  document.body.appendChild(fab);
+
+  var modal = document.createElement("div");
+  modal.className = "__vip-modal";
+  modal.innerHTML =
+    '<div class="__vip-card">' +
+      '<button class="__vip-close" aria-label="Cerrar">✕</button>' +
+      '<h3>👑 VIP</h3>' +
+      '<div class="price">ARS $5.000 <span style="font-size:13px;color:#888">(pago único)</span></div>' +
+      '<ul>' +
+        '<li>🚫 Sin anuncios</li>' +
+        '<li>💎 Gemas x2 en cada partida</li>' +
+        '<li>🎨 Skin legendaria exclusiva</li>' +
+        '<li>⚡ Modo Contrarreloj</li>' +
+        '<li>🎁 Extras futuros gratis</li>' +
+      '</ul>' +
+      '<button class="__vip-btn">Pagar con MercadoPago</button>' +
+      '<div class="__vip-msg"></div>' +
+    '</div>';
+  document.body.appendChild(modal);
+
+  var btn = modal.querySelector(".__vip-btn");
+  var msg = modal.querySelector(".__vip-msg");
+  var closeBtn = modal.querySelector(".__vip-close");
+
+  function setVip() {
+    isVip = true;
+    try { localStorage.setItem(STORAGE_KEY, "1"); } catch (e) {}
+    fab.className = "__vip-fab vip-on";
+    fab.innerHTML = "👑 VIP ACTIVO";
+    modal.classList.remove("open");
+    // Intenta ocultar anuncios AdSense si existen
+    try {
+      document.querySelectorAll("ins.adsbygoogle").forEach(function (el) {
+        el.style.display = "none";
+      });
+    } catch (e) {}
+  }
+
+  fab.addEventListener("click", function () {
+    if (isVip) { modal.classList.remove("open"); return; }
+    modal.classList.add("open");
+  });
+  closeBtn.addEventListener("click", function () { modal.classList.remove("open"); });
+  modal.addEventListener("click", function (e) { if (e.target === modal) modal.classList.remove("open"); });
+
+  btn.addEventListener("click", async function () {
+    if (isVip) return;
+    btn.disabled = true;
+    btn.textContent = "Redirigiendo a MercadoPago...";
+    msg.textContent = "";
+    try {
+      var resp = await fetch(PAYMENT_URL + "/create-preference", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ producto: "vip" }),
+      });
+      var data = await resp.json();
+      if (!resp.ok || !data.init_point) throw new Error(data.error || "Error");
+      window.open(data.init_point, "_blank", "noopener");
+      msg.textContent = "Si ya pagaste, volvé a esta página y se activa solo ✓";
+    } catch (err) {
+      msg.textContent = "Pago no disponible ahora, intentá en un momento";
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Pagar con MercadoPago";
+    }
+  });
+
+  // Retorno de MercadoPago (back_url con ?pago=ok)
+  try {
+    var params = new URLSearchParams(window.location.search);
+    if (params.get("pago") === "ok") {
+      setVip();
+      history.replaceState(null, "", window.location.pathname);
+    }
+  } catch (e) {}
+})();
+</script>
+  <script>window.GamePixConfig = { lifecycle: "manual" };</script>
+  <script src="https://integration.gamepix.com/sdk/v3/gamepix.sdk.js"></script>
+  <script src="gamepix-v3-bridge.js"></script>
+  <script src="cg-sdk-bridge.js"></script>
+</body>
+</html>
