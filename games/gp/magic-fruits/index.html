@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#4ecdc4">
+  <meta name="description" content="Magic Fruits: HTML5 arcade game for kids. Catch fruits, dodge bombs, and score points! No dependencies, free on GitHub Pages.">
+  <title>Magic Fruits 🍎 — Arcade Game for Kids</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8D%8E%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+<style>.__vip-fab,.__vip-modal,#btn-vip,#btn-vip-buy,.vip-btn,[id*="btn-vip"]{display:none!important}</style></head>
+<body>
+  <div class="page">
+
+    <header class="hud">
+      <div class="hud-block">
+        <span class="hud-label">Points</span>
+        <span class="hud-value" id="score">0</span>
+      </div>
+      <div class="hud-block hud-gems">
+        <span class="hud-label">Gems</span>
+        <span class="hud-value" id="gems">💎 0</span>
+      </div>
+      <div class="hud-block hud-target">
+        <span class="hud-label">Target</span>
+        <span class="hud-value" id="target">🎯</span>
+      </div>
+      <div class="hud-block">
+        <span class="hud-label">Level</span>
+        <span class="hud-value" id="level">1</span>
+      </div>
+      <div class="hud-block">
+        <span class="hud-label">Lives</span>
+        <span class="hud-value" id="lives">❤️❤️❤️</span>
+      </div>
+      <div class="hud-block hud-ta" id="time-attack-timer" style="display:none">
+        <span class="hud-label">⏱️ Time</span>
+        <span class="hud-value" id="time-attack-timer-value">60</span>
+      </div>
+      <div class="hud-btns">
+        <button class="btn-icon" id="btn-sound" aria-label="Toggle sound">🔊</button>
+        <button class="btn-icon" id="btn-pause" aria-label="Pause">⏸️</button>
+        <button class="btn-icon" id="btn-shop" aria-label="Shop">🛒</button>
+      </div>
+    </header>
+
+    <main id="game-wrap">
+      <canvas id="game"></canvas>
+
+      <div class="overlay" id="screen-start">
+        <h1>🍎 Magic Fruits 🍎</h1>
+        <p class="tagline">Catch fruits in your basket and don't let them fall!</p>
+        <ul class="rules">
+          <li>🍎 +10 · 🍌 +15 · 🍒 +20 · 🍇 +25</li>
+          <li>⭐ Star +50 ★ Bonus!</li>
+          <li>💣 Bomb = Lose a life!</li>
+          <li>🎯 Catch the level target: 2x Points!</li>
+          <li>👆 Move with your finger or Arrow Keys ◀ ▶</li>
+        </ul>
+        <button class="btn-play" id="btn-start">▶ Play Now!</button>
+        <button class="btn-play btn-ghost" id="btn-open-shop">🛒 Shop</button>
+        <button class="btn-play btn-ghost" id="btn-time-attack" style="display:none">⏱️ Time Attack</button>
+        <p class="best" id="best-start"></p>
+      </div>
+
+      <div class="overlay hidden" id="screen-pause">
+        <h2>⏸️ Paused</h2>
+        <button class="btn-play" id="btn-resume">▶ Resume</button>
+        <button class="btn-play btn-ghost" id="btn-pause-home">🏠 Menu</button>
+      </div>
+
+      <div class="overlay hidden" id="screen-over">
+        <h2>🎉 Game Over!</h2>
+        <p class="final-score" id="final-score"></p>
+        <p class="best" id="best-over"></p>
+        <p class="gem-reward" id="gem-reward-over"></p>
+        <button class="btn-play" id="btn-restart">🔄 Play Again</button>
+        <button class="btn-play btn-ghost" id="btn-over-home">🏠 Menu</button>
+      </div>
+
+      <div class="overlay hidden" id="screen-shop">
+        <h2>🛒 Gems Shop</h2>
+        <p class="tagline">Spend your gems on cool upgrades</p>
+        <div class="gem-display">💎 <span id="shop-gems">0</span></div>
+        <div class="shop-grid">
+          <button class="shop-item" data-item="extra-life" id="shop-extra-life">
+            <span class="shop-emoji">❤️</span>
+            <span class="shop-name">Extra Heart</span>
+            <span class="shop-cost">3 💎</span>
+            <span class="shop-desc">+1 life at start</span>
+          </button>
+          <button class="shop-item" data-item="slow-net" id="shop-slow-net">
+            <span class="shop-emoji">🕸️</span>
+            <span class="shop-name">Slow Fall</span>
+            <span class="shop-cost">5 💎</span>
+            <span class="shop-desc">Fruits fall slower</span>
+          </button>
+          <button class="shop-item" data-item="gold-skin" id="shop-gold-skin">
+            <span class="shop-emoji">✨</span>
+            <span class="shop-name">Gold Skin</span>
+            <span class="shop-cost">10 💎</span>
+            <span class="shop-desc">Shiny basket</span>
+          </button>
+          <button class="shop-item" data-item="time-attack" id="shop-time-attack">
+            <span class="shop-emoji">⏱️</span>
+            <span class="shop-name">Time Attack</span>
+            <span class="shop-cost">10 💎</span>
+            <span class="shop-desc">60s of fury</span>
+          </button>
+        </div>
+        <div class="shop-divider"></div>
+        <button class="btn-play btn-ad" id="btn-watch-ad">📺 Watch Ad +3 💎</button>
+        <div class="shop-divider"></div>
+        <button class="btn-play btn-vip" id="btn-vip">🔒 VIP — No Ads + 2x Gems + Exclusive Skin + Time Attack</button>
+        <button class="btn-play btn-ghost" id="btn-shop-close">✕ Close</button>
+      </div>
+
+      <div class="overlay hidden" id="screen-ad">
+        <h2>📺 ADVERTISING</h2>
+        <div class="ad-countdown" id="ad-countdown">5</div>
+        <p class="tagline">Returning to game soon...</p>
+      </div>
+
+      <div class="overlay hidden" id="screen-vip">
+        <h2>🔒 Become VIP!</h2>
+        <p class="tagline">Unlock all perks</p>
+        <div class="vip-perks">
+          <div class="vip-perk">🚫 No more ads ever</div>
+          <div class="vip-perk">💎 Double gems every game</div>
+          <div class="vip-perk">👑 Exclusive legendary skin</div>
+          <div class="vip-perk">⏱️ Free Time Attack mode</div>
+        </div>
+        <div class="vip-price">$4.99 USD</div>
+        <p class="vip-pay-placeholder" id="vip-pay-placeholder">Secure Payment — Card/Crypto supported</p>
+        <button class="btn-play" id="btn-vip-buy">💳 Buy Now</button>
+        <p class="vip-demo-msg" id="vip-demo-msg" hidden>Payment unavailable, try again later</p>
+        <button class="btn-play btn-ghost" id="btn-vip-close">✕ Close</button>
+      </div>
+
+      <div class="overlay hidden" id="screen-timeattack">
+        <h2>⏱️ Time Attack</h2>
+        <p class="tagline">Catch as many fruits as you can in 60s!</p>
+        <div class="ta-stats">
+          <div class="ta-stat">⏱️ <span id="ta-timer">60</span>s</div>
+          <div class="ta-stat">🍎 <span id="ta-caught">0</span></div>
+          <div class="ta-stat">💎 <span id="ta-gems">0</span></div>
+        </div>
+        <button class="btn-play" id="btn-ta-start">▶ Start!</button>
+        <button class="btn-play btn-ghost" id="btn-ta-close">✕ Back</button>
+      </div>
+
+      <div class="overlay hidden" id="screen-ta-over">
+        <h2>⏱️ Time's up!</h2>
+        <p class="final-score" id="ta-final-score"></p>
+        <p class="gem-reward" id="ta-gem-reward"></p>
+        <p class="best" id="ta-record"></p>
+        <button class="btn-play" id="btn-ta-restart">🔄 Try Again</button>
+        <button class="btn-play btn-ghost" id="btn-ta-home">🏠 Menu</button>
+      </div>
+
+      <div class="banner hidden" id="banner-level"></div>
+    </main>
+
+    <footer class="footer">
+      </script>
+      
+      <p class="credits">Magic Fruits © 2026 · Pure HTML5 · GitHub Pages Ready</p>
+    </footer>
+
+  </div>
+  <script>window.GamePixConfig = { lifecycle: "manual" };</script>
+  <script src="https://integration.gamepix.com/sdk/v3/gamepix.sdk.js"></script>
+  <script src="gamepix-v3-bridge.js"></script>
+  <script src="gp-fit.js"></script>
+  <script src="cg-sdk-bridge.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
