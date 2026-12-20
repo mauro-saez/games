@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta name="theme-color" content="#2b6cb0">
-  <meta name="description" content="Laberinto con Pelota: juego de destreza para niños. Guía la pelota con las flechas o inclinando el móvil desde la salida hasta la meta, esquiva obstáculos y recoge estrellas. Sin dependencias, gratis.">
-  <title>Laberinto con Pelota 🧭 — Juego de Destreza para Niños</title>
+  <meta name="description" content="Ball Maze: dexterity game for kids. Guide the ball with arrows or tilting your phone from start to goal, dodge obstacles and collect stars. No dependencies, free.">
+  <title>Ball Maze 🧭 — Dexterity Game for Kids</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%A7%AD%3C/text%3E%3C/svg%3E">
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -29,6 +29,10 @@
     .btn-icon:active { transform: scale(0.92); background: #d0e4f7; }
     #game-wrap { position: relative; width: 100%; max-width: 420px; aspect-ratio: 420 / 470; border-radius: 20px; overflow: hidden; box-shadow: 0 12px 34px rgba(0,0,0,0.30); background: #fdfaf2; flex-shrink: 0; }
     canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; z-index: 1; }
+    
+    /* Trail and particles */
+    .particle { position: absolute; pointer-events: none; border-radius: 50%; z-index: 2; }
+    
     .dpad { position: absolute; left: 0; right: 0; bottom: 8px; display: flex; flex-direction: column; align-items: center; gap: 4px; z-index: 3; pointer-events: none; }
     .dpad-row { display: flex; gap: 4px; }
     .dpad-btn { pointer-events: auto; width: 54px; height: 54px; border-radius: 14px; border: none; background: rgba(43,108,176,0.78); color: #fff; font-size: 1.6rem; box-shadow: 0 4px 10px rgba(0,0,0,0.28); cursor: pointer; transition: transform 0.08s ease; }
@@ -45,6 +49,15 @@
     .btn-play { border: none; cursor: pointer; font-family: inherit; font-size: 1.15rem; font-weight: 800; color: #fff; background: linear-gradient(180deg, #47b5ff 0%, #1d8ff0 100%); padding: 14px 34px; border-radius: 999px; box-shadow: 0 6px 0 #0f5ea8, 0 10px 18px rgba(0,0,0,0.25); transition: transform 0.1s ease, box-shadow 0.1s ease; }
     .btn-play:active { transform: translateY(5px); box-shadow: 0 1px 0 #0f5ea8, 0 4px 10px rgba(0,0,0,0.25); }
     .btn-play.btn-ghost { background: rgba(255,255,255,0.16); box-shadow: 0 4px 0 rgba(0,0,0,0.25), 0 8px 14px rgba(0,0,0,0.2); font-size: 0.95rem; padding: 11px 24px; }
+    
+    .transition-overlay {
+      position: absolute; inset: 0; z-index: 10; background: #2b6cb0;
+      display: flex; align-items: center; justify-content: center;
+      transform: translateY(100%); transition: transform 0.5s cubic-bezier(0.7, 0, 0.3, 1);
+    }
+    .transition-overlay.active { transform: translateY(0); }
+    .transition-overlay h2 { color: #fff; font-size: 2rem; }
+
     .footer { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; flex-shrink: 0; }
     .ad-slot { width: 100%; max-width: 420px; min-height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: rgba(255,255,255,0.9); border: 2px dashed #bcd7ee; border-radius: 12px; font-size: 0.82rem; color: #4b6f92; }
     .ad-placeholder { font-weight: 800; letter-spacing: 2px; }
@@ -56,26 +69,31 @@
       .dpad-btn { width: 46px; height: 46px; }
     }
   </style>
-</head>
+  <script>window.GamePixConfig = { lifecycle: "manual" };</script>
+  <script src="https://integration.gamepix.com/sdk/v3/gamepix.sdk.js"></script>
+  <script src="gamepix-v3-bridge.js"></script>
+  <script src="gp-fit.js"></script>
+  <script src="cg-sdk-bridge.js"></script>
+<style>.__vip-fab,.__vip-modal,#btn-vip,#btn-vip-buy,.vip-btn,[id*="btn-vip"]{display:none!important}</style></head>
 <body>
   <div class="page">
 
     <header class="hud">
       <div class="hud-block">
-        <span class="hud-label">Nivel</span>
+        <span class="hud-label">LEVEL</span>
         <span class="hud-value" id="level">1</span>
       </div>
       <div class="hud-block">
-        <span class="hud-label">Estrellas</span>
+        <span class="hud-label">STARS</span>
         <span class="hud-value" id="stars">0/0</span>
       </div>
       <div class="hud-block">
-        <span class="hud-label">Tiempo</span>
+        <span class="hud-label">TIME</span>
         <span class="hud-value" id="timer">0:00</span>
       </div>
       <div class="hud-btns">
-        <button class="btn-icon" id="btn-sound" aria-label="Activar o silenciar sonido">🔊</button>
-        <button class="btn-icon" id="btn-pause" aria-label="Pausar">⏸️</button>
+        <button class="btn-icon" id="btn-sound" aria-label="Toggle sound">🔊</button>
+        <button class="btn-icon" id="btn-pause" aria-label="Pause">⏸️</button>
       </div>
     </header>
 
@@ -84,57 +102,68 @@
 
       <div class="dpad" id="dpad">
         <div class="dpad-row">
-          <button class="dpad-btn mid" tabindex="-1"></button>
-          <button class="dpad-btn" data-dir="up" aria-label="Arriba">▲</button>
-          <button class="dpad-btn mid" tabindex="-1"></button>
-        </div>
-        <div class="dpad-row">
-          <button class="dpad-btn" data-dir="left" aria-label="Izquierda">◀</button>
-          <button class="dpad-btn" data-dir="down" aria-label="Abajo">▼</button>
-          <button class="dpad-btn" data-dir="right" aria-label="Derecha">▶</button>
+          <button class="dpad-btn" data-dir="up" aria-label="Up">▲</button>
+          <button class="dpad-btn" data-dir="left" aria-label="Left">◀</button>
+          <button class="dpad-btn" data-dir="down" aria-label="Down">▼</button>
+          <button class="dpad-btn" data-dir="right" aria-label="Right">▶</button>
         </div>
       </div>
 
       <div class="overlay" id="screen-start">
-        <h1>🧭 Laberinto con Pelota</h1>
-        <p class="tagline">¡Lleva la pelota ⚽ hasta la meta evitando los obstáculos!</p>
+        <h1>🧭 Ball Maze</h1>
+        <p class="tagline">Guide the ball ⚽ to the goal avoiding obstacles!</p>
         <ul class="rules">
-          <li>👆 Mueve la pelota con las <b>flechas</b>, <b>WASD</b> o el <b>panel</b> táctil</li>
-          <li>📱 En el móvil también puedes <b>inclinar el teléfono</b> (tilt)</li>
-          <li>⭐ Recoge las estrellas para sumar puntos</li>
-          <li>🧱 No toques los obstáculos ni la pared roja</li>
-          <li>⏱️ ¡Completa cada nivel antes de que acabe el tiempo!</li>
+          <li>👆 Move the ball with <b>arrows</b>, <b>WASD</b> or the <b>touch panel</b></li>
+          <li>📱 On mobile you can also <b>tilt the phone</b> (tilt)</li>
+          <li>⭐ Collect stars to earn points</li>
+          <li>🧱 Don't touch obstacles or the red wall</li>
+          <li>⏱️ Complete each level before time runs out!</li>
         </ul>
-        <button class="btn-play" id="btn-start">▶ ¡Jugar!</button>
+        <button class="btn-play" id="btn-start">▶ Play!</button>
         <p class="best" id="best-start"></p>
       </div>
 
       <div class="overlay hidden" id="screen-pause">
-        <h2>⏸️ Pausa</h2>
-        <button class="btn-play" id="btn-resume">▶ Continuar</button>
-        <button class="btn-play btn-ghost" id="btn-pause-home">🏠 Menú</button>
+        <h2>⏸️ Pause</h2>
+        <button class="btn-play" id="btn-resume">▶ Continue</button>
+        <button class="btn-play btn-ghost" id="btn-pause-home">🏠 Menu</button>
       </div>
 
       <div class="overlay hidden" id="screen-over">
-        <h2>💥 ¡Te chocaste!</h2>
+        <h2>💥 You Crashed!</h2>
         <p class="final-score" id="final-score"></p>
         <p class="best" id="best-over"></p>
-        <button class="btn-play" id="btn-restart">🔄 Jugar de nuevo</button>
-        <button class="btn-play btn-ghost" id="btn-over-home">🏠 Menú</button>
+        <button class="btn-play" id="btn-restart">🔄 Play Again</button>
+        <button class="btn-play btn-ghost" id="btn-over-home">🏠 Menu</button>
       </div>
 
       <div class="overlay hidden" id="screen-win">
-        <h2>🏆 ¡Completaste el laberinto!</h2>
+        <h2>🏆 Maze Completed!</h2>
         <p class="final-score" id="win-score"></p>
         <p class="best" id="best-win"></p>
-        <button class="btn-play" id="btn-win-restart">🔄 Jugar de nuevo</button>
-        <button class="btn-play btn-ghost" id="btn-win-home">🏠 Menú</button>
+        <button class="btn-play" id="btn-win-restart">🔄 Play Again</button>
+        <button class="btn-play btn-ghost" id="btn-win-home">🏠 Menu</button>
       </div>
     </main>
+
+    <footer class="footer">
+      <!-- ============================================================ -->
+      
+      
+      <!--
+      </script>
+      -->
+      <!-- 2) Sustituye el contenido de #ad-slot por tu anuncio, por ejemplo: -->
+      
+      <!-- ============================================================ -->
+      
+      <p class="credits">Ball Maze © 2026 · Pure HTML5, no dependencies · GitHub Pages ready</p>
+    </footer>
 
   </div>
 
   <script>
+  if (window.CGBridge) CGBridge.init();
   "use strict";
 
   const W = 420;
@@ -206,7 +235,7 @@
   function cy(r){ return PAD + r*CELL + CELL/2; }
   function cellAt(x,y){ return { c: Math.floor((x-PAD)/CELL), r: Math.floor((y-PAD)/CELL) }; }
 
-  // laberintos predefinidos: '#'=pared, ' '=suelo abierto, '.'=suelo, 'S'=salida(pelota), 'G'=meta, 'X'=obstaculo, '*''=estrella
+  // predefined mazes: '#'=wall, ' '=open floor, '.'=floor, 'S'=start(ball), 'G'=goal, 'X'=obstacle, '*''=star
   const MAZES = [
     [
       "########",
@@ -299,6 +328,7 @@
   function timeFor(lv){ return 45 + lv*10; }
 
   function startLevel(){
+    if (window.CGBridge) CGBridge.gameplayStart();
     loadMaze(MAZES[level % MAZES.length]);
     timeLeft = timeFor(level+1);
     elTimer.textContent = fmtTime(timeLeft);
@@ -429,6 +459,7 @@
     level++;
     elLevel.textContent = level+1;
     if(level < 8){
+      if (window.CGBridge) CGBridge.showMidgameAd();
       setTimeout(()=>{ Sound.ensure(); Sound.levelUp(); startLevel(); }, 900);
     } else {
       finishWin();
@@ -438,36 +469,37 @@
   function timeOut(){
     if(state!=="playing") return;
     Sound.ensure(); Sound.crash();
-    finishFail("⏰ ¡Se acabó el tiempo!");
+    finishFail("⏰ Time's up!");
   }
 
   function onCrash(){
     if(state!=="playing") return;
     Sound.ensure(); Sound.crash();
-    finishFail("💥 ¡Chocaste contra un obstáculo!");
+    finishFail("💥 You hit an obstacle!");
   }
 
   function finishFail(msg){
+    if (window.CGBridge) CGBridge.gameplayStop();
     clearInterval(timerInterval);
-    if (window.CGBridge) { CGBridge.gameplayStop(); CGBridge.showMidgameAd(); }
     if(score > best){ best = score; saveBest(); }
-    elFinalScore.textContent = msg + " Puntuación: " + score + " · Nivel " + (level+1);
-    elBestOver.textContent = score>=best && score>0 ? "🏆 ¡Nuevo récord! " + best : "Récord: " + best;
+    elFinalScore.textContent = msg + " Score: " + score + " · Level " + (level+1);
+    elBestOver.textContent = score>=best && score>0 ? "🏆 New High Score! " + best : "High Score: " + best;
     state = "gameover";
     screenOver.classList.remove("hidden");
   }
 
   function finishWin(){
+    if (window.CGBridge) CGBridge.gameplayStop();
     clearInterval(timerInterval);
-    if (window.CGBridge) { CGBridge.gameplayStop(); CGBridge.showMidgameAd(); }
     if(score > best){ best = score; saveBest(); }
-    elWinScore.textContent = "¡Has terminado todos los niveles! Puntuación: " + score;
-    elBestWin.textContent = score>=best && score>0 ? "🏆 ¡Nuevo récord! " + best : "Récord: " + best;
+    elWinScore.textContent = "You completed all levels! Score: " + score;
+    elBestWin.textContent = score>=best && score>0 ? "🏆 New High Score! " + best : "High Score: " + best;
     state = "gameover";
     screenWin.classList.remove("hidden");
   }
 
   function draw(){
+    if(!grid.length) return;
     ctx.clearRect(0,0,W,H);
     // floor
     ctx.fillStyle = "#fdfaf2";
@@ -542,8 +574,8 @@
   }
 
   function startGame(){
-    Sound.ensure();
     if (window.CGBridge) CGBridge.gameplayStart();
+    Sound.ensure();
     clearInterval(timerInterval);
     level = 0;
     score = 0;
@@ -565,14 +597,12 @@
     if(state!=="playing") return;
     Sound.ensure();
     state = "paused";
-    if (window.CGBridge) CGBridge.gameplayStop();
     clearInterval(timerInterval);
     elTimer.textContent = fmtTime(timeLeft);
     screenPause.classList.remove("hidden");
   }
   function resumeGame(){
     Sound.ensure();
-    if (window.CGBridge) CGBridge.gameplayStart();
     state = "playing";
     screenPause.classList.add("hidden");
     startTimer();
@@ -582,7 +612,7 @@
     state = "start";
     hideAllOverlays();
     screenStart.classList.remove("hidden");
-    elBestStart.textContent = best > 0 ? "🏆 Récord: " + best : "";
+    elBestStart.textContent = best > 0 ? "🏆 High Score: " + best : "";
   }
 
   // input: keyboard
@@ -626,9 +656,9 @@
 
   // buttons
   document.getElementById("btn-start").addEventListener("click", startGame);
-  document.getElementById("btn-restart").addEventListener("click", startGame);
+  document.getElementById("btn-restart").addEventListener("click", () => { if (window.CGBridge) CGBridge.showMidgameAd(); startGame(); });
   document.getElementById("btn-over-home").addEventListener("click", toMenu);
-  document.getElementById("btn-win-restart").addEventListener("click", startGame);
+  document.getElementById("btn-win-restart").addEventListener("click", () => { if (window.CGBridge) CGBridge.showMidgameAd(); startGame(); });
   document.getElementById("btn-win-home").addEventListener("click", toMenu);
   document.getElementById("btn-pause").addEventListener("click", pauseGame);
   document.getElementById("btn-resume").addEventListener("click", resumeGame);
@@ -640,128 +670,11 @@
   btnSound.addEventListener("click", ()=>{ Sound.ensure(); Sound.toggle(); paintSoundBtn(); });
   paintSoundBtn();
 
-  elBestStart.textContent = best > 0 ? "🏆 Récord: " + best : "";
+  elBestStart.textContent = best > 0 ? "🏆 High Score: " + best : "";
   toMenu();
   raf = requestAnimationFrame(loop);
   </script>
 
-<script>
-// ===== WIDGET VIP COMÚN (juegos Mauro) =====
-// Inyectado en cada juego. Conecta con el worker de pagos
-// (pagos-mauro.maurojuegos.workers.dev) y activa VIP por localStorage.
-(function () {
-  if (window.__vipWidgetLoaded) return;
-  window.__vipWidgetLoaded = true;
 
-  var STORAGE_KEY = "jm-vip-" + (window.location.pathname.split("/").filter(Boolean).pop() || "juego");
-  var PAYMENT_URL = "https://pagos-mauro.maurojuegos.workers.dev";
-  var isVip = false;
-  try { isVip = localStorage.getItem(STORAGE_KEY) === "1"; } catch (e) {}
-
-  // --- Estilos ---
-  var css = ".__vip-fab{position:fixed;bottom:16px;right:16px;z-index:99998;background:linear-gradient(135deg,#f6d365,#fda085);color:#5a3dc8;border:none;border-radius:50px;padding:12px 20px;font:800 15px/1 system-ui;box-shadow:0 6px 20px rgba(0,0,0,.35);cursor:pointer;display:flex;align-items:center;gap:8px;transition:transform .2s}.__vip-fab:hover{transform:scale(1.08)}.__vip-fab.vip-on{background:linear-gradient(135deg,#a8e063,#56ab2f);color:#fff}";
-  css += ".__vip-modal{position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;padding:16px}.__vip-modal.open{display:flex}";
-  css += ".__vip-card{background:#fff;border-radius:20px;max-width:380px;width:100%;padding:24px;text-align:center;font:400 15px/1.5 system-ui;color:#1d3557;box-shadow:0 20px 60px rgba(0,0,0,.4);max-height:90vh;overflow-y:auto;position:relative}";
-  css += ".__vip-card h3{margin:0 0 6px;font-size:24px;color:#5a3dc8}";
-  css += ".__vip-card .price{font-size:28px;font-weight:800;color:#e07b00;margin:8px 0}";
-  css += ".__vip-card ul{text-align:left;padding-left:20px;margin:12px 0}";
-  css += ".__vip-card li{margin:5px 0}";
-  css += ".__vip-btn{background:linear-gradient(135deg,#5a3dc8,#7f5af0);color:#fff;border:none;border-radius:50px;padding:14px 28px;font:800 16px/1 system-ui;cursor:pointer;width:100%;margin-top:8px}";
-  css += ".__vip-btn:disabled{opacity:.6;cursor:wait}";
-  css += ".__vip-close{position:absolute;top:10px;right:14px;background:none;border:none;font-size:24px;cursor:pointer;color:#888}";
-  css += ".__vip-msg{margin-top:10px;font-size:13px;color:#999;min-height:18px}";
-  var style = document.createElement("style");
-  style.textContent = css;
-  document.head.appendChild(style);
-
-  // --- DOM ---
-  var fab = document.createElement("button");
-  fab.className = "__vip-fab" + (isVip ? " vip-on" : "");
-  fab.innerHTML = isVip ? "👑 VIP ACTIVO" : "👑 VIP";
-  fab.title = "VIP: sin anuncios + gemas x2 + extras";
-  document.body.appendChild(fab);
-
-  var modal = document.createElement("div");
-  modal.className = "__vip-modal";
-  modal.innerHTML =
-    '<div class="__vip-card">' +
-      '<button class="__vip-close" aria-label="Cerrar">✕</button>' +
-      '<h3>👑 VIP</h3>' +
-      '<div class="price">ARS $5.000 <span style="font-size:13px;color:#888">(pago único)</span></div>' +
-      '<ul>' +
-        '<li>🚫 Sin anuncios</li>' +
-        '<li>💎 Gemas x2 en cada partida</li>' +
-        '<li>🎨 Skin legendaria exclusiva</li>' +
-        '<li>⚡ Modo Contrarreloj</li>' +
-        '<li>🎁 Extras futuros gratis</li>' +
-      '</ul>' +
-      '<button class="__vip-btn">Pagar con MercadoPago</button>' +
-      '<div class="__vip-msg"></div>' +
-    '</div>';
-  document.body.appendChild(modal);
-
-  var btn = modal.querySelector(".__vip-btn");
-  var msg = modal.querySelector(".__vip-msg");
-  var closeBtn = modal.querySelector(".__vip-close");
-
-  function setVip() {
-    isVip = true;
-    try { localStorage.setItem(STORAGE_KEY, "1"); } catch (e) {}
-    fab.className = "__vip-fab vip-on";
-    fab.innerHTML = "👑 VIP ACTIVO";
-    modal.classList.remove("open");
-    // Intenta ocultar anuncios AdSense si existen
-    try {
-      document.querySelectorAll("ins.adsbygoogle").forEach(function (el) {
-        el.style.display = "none";
-      });
-    } catch (e) {}
-  }
-
-  fab.addEventListener("click", function () {
-    if (isVip) { modal.classList.remove("open"); return; }
-    modal.classList.add("open");
-  });
-  closeBtn.addEventListener("click", function () { modal.classList.remove("open"); });
-  modal.addEventListener("click", function (e) { if (e.target === modal) modal.classList.remove("open"); });
-
-  btn.addEventListener("click", async function () {
-    if (isVip) return;
-    btn.disabled = true;
-    btn.textContent = "Redirigiendo a MercadoPago...";
-    msg.textContent = "";
-    try {
-      var resp = await fetch(PAYMENT_URL + "/create-preference", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ producto: "vip" }),
-      });
-      var data = await resp.json();
-      if (!resp.ok || !data.init_point) throw new Error(data.error || "Error");
-      window.open(data.init_point, "_blank", "noopener");
-      msg.textContent = "Si ya pagaste, volvé a esta página y se activa solo ✓";
-    } catch (err) {
-      msg.textContent = "Pago no disponible ahora, intentá en un momento";
-    } finally {
-      btn.disabled = false;
-      btn.textContent = "Pagar con MercadoPago";
-    }
-  });
-
-  // Retorno de MercadoPago (back_url con ?pago=ok)
-  try {
-    var params = new URLSearchParams(window.location.search);
-    if (params.get("pago") === "ok") {
-      setVip();
-      history.replaceState(null, "", window.location.pathname);
-    }
-  } catch (e) {}
-})();
-</script>
-  <script>window.GamePixConfig = { lifecycle: "manual" };</script>
-  <script src="https://integration.gamepix.com/sdk/v3/gamepix.sdk.js"></script>
-  <script src="gamepix-v3-bridge.js"></script>
-  <script src="cg-sdk-bridge.js"></script>
-  <script src="gp-fit.js"></script>
 </body>
 </html>
