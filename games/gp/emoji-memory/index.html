@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#7f5af0">
+  <meta name="description" content="Emoji Memory: Fun memory matching game for kids. Match all pairs to win!">
+  <title>Emoji Memory 🧠 — Match the Pairs!</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%A7%A0%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+<style>.__vip-fab,.__vip-modal,#btn-vip,#btn-vip-buy,.vip-btn,[id*="btn-vip"]{display:none!important}</style></head>
+<body>
+  <div class="page">
+    <header class="hud">
+      <div class="hud-block">
+        <span class="hud-label">Level</span>
+        <span class="hud-value" id="level">1</span>
+      </div>
+      <div class="hud-block">
+        <span class="hud-label">Score</span>
+        <span class="hud-value" id="score">0</span>
+      </div>
+      <div class="hud-block">
+        <span class="hud-label">Pairs</span>
+        <span class="hud-value" id="pairs-left">0/0</span>
+      </div>
+      <div class="hud-block">
+        <span class="hud-label">Time</span>
+        <span class="hud-value" id="timer">00:00</span>
+      </div>
+      <div class="hud-btns">
+        <button class="btn-icon" id="btn-sound" aria-label="Toggle sound">🔊</button>
+      </div>
+    </header>
+
+    <main id="game-wrap">
+      <div class="time-bar-wrap"><div id="time-bar"></div></div>
+      <div class="board" id="board"></div>
+
+      <div class="overlay" id="screen-start">
+        <h1>🧠 Emoji Memory</h1>
+        <p class="tagline">Flip cards and find the matching emoji pairs!</p>
+        <ul class="rules">
+          <li>🔎 Tap cards to flip them</li>
+          <li>🎯 Find all matching pairs</li>
+          <li>⭐ Less time and fewer misses = More points!</li>
+          <li>🏆 Perfection Bonus: +50 for no misses!</li>
+        </ul>
+        <button class="btn-play" id="btn-start">▶ Play Now!</button>
+        <p class="best" id="best-start"></p>
+      </div>
+
+      <div class="overlay hidden" id="screen-level">
+        <h2 id="level-title">⭐ Level 2! ⭐</h2>
+        <p class="tagline" id="level-desc">More cards, more fun!</p>
+        <button class="btn-play" id="btn-next">▶ Continue</button>
+      </div>
+
+      <div class="overlay hidden" id="screen-over">
+        <h2>🎉 Victory!</h2>
+        <p class="final-score" id="final-score"></p>
+        <p class="best" id="best-over"></p>
+        <p class="tagline" id="end-tagline">You are a memory master!</p>
+        <button class="btn-play" id="btn-restart">🔄 Play Again</button>
+        <button class="btn-play btn-ghost" id="btn-over-home">🏠 Menu</button>
+      </div>
+
+      <div class="overlay hidden" id="screen-pause">
+        <h2>⏸️ Paused</h2>
+        <button class="btn-play" id="btn-resume">▶ Resume</button>
+        <button class="btn-play btn-ghost" id="btn-pause-home">🏠 Menu</button>
+      </div>
+    </main>
+
+    <footer class="footer">
+      
+      <p class="credits">Emoji Memory © 2026 · Pure HTML5 · GitHub Pages Ready</p>
+    </footer>
+  </div>
+  <canvas id="fx-canvas"></canvas>
+  <script>window.GamePixConfig = { lifecycle: "manual" };</script>
+  <script src="https://integration.gamepix.com/sdk/v3/gamepix.sdk.js"></script>
+  <script src="gamepix-v3-bridge.js"></script>
+  <script src="gp-fit.js"></script>
+  <script src="cg-sdk-bridge.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
