@@ -1,4 +1,5 @@
 "use strict";
+if (window.CGBridge) CGBridge.init();
 
 const GAME_W = 420;
 const GAME_H = 680;
@@ -49,7 +50,6 @@ const FRUITS = [
 const STAR = { emoji: "⭐", size: 38, points: 50, color: "#ffd32a", weight: 6, isStar: true };
 const BOMB = { emoji: "💣", size: 42, isBomb: true };
 
-// --- ECONOMÍA / LOCALSTORAGE ---
 let gems = loadGems();
 let upgrades = loadUpgrades();
 let vip = loadVip();
@@ -102,7 +102,7 @@ function updateShopUI() {
     const costEl = el.querySelector(".shop-cost");
     if (owned) {
       el.classList.add("owned");
-      if (costEl) costEl.textContent = "✔ ¡Comprado!";
+      if (costEl) costEl.textContent = "✔ Bought!";
     } else {
       el.classList.remove("owned");
       if (costEl && SHOP_COST[id]) costEl.textContent = SHOP_COST[id] + " 💎";
@@ -296,7 +296,9 @@ function spawnFruit() {
     vy: speedBase + Math.random() * 55,
     size: kind.size,
     phase: Math.random() * Math.PI * 2,
-    wobble: Math.random() * Math.PI * 2
+    wobble: Math.random() * Math.PI * 2,
+    scale: 1,
+    angle: 0
   });
   return kind.isBomb;
 }
@@ -324,6 +326,31 @@ function resetGame() {
   input.targetX = null;
   setTarget();
   setHud();
+}
+
+function resetTimeAttack() {
+  gameMode = "timeattack";
+  score = 0;
+  taTimeLeft = 60;
+  taCaught = 0;
+  taGemReward = 0;
+  lives = 3;
+  level = 1;
+  combo = 0;
+  nextLevelAt = 200;
+  fruits = [];
+  particles = [];
+  floaters = [];
+  spawnTimer = 0.5;
+  basket.x = GAME_W / 2;
+  basket.glow = 0;
+  shakeTime = 0;
+  flash = 0;
+  bannerTimer = 0;
+  input.dir = 0;
+  input.targetX = null;
+  setTarget();
+  updateTaHud();
 }
 
 function setTarget() {
@@ -393,6 +420,14 @@ function burst(x, y, color, n, power) {
   }
 }
 
+function vibrate(pattern) {
+  try {
+    if (navigator.vibrate && !Sound.muted) {
+      navigator.vibrate(pattern);
+    }
+  } catch (e) {}
+}
+
 function catchItem(f) {
   basket.glow = 0.25;
   basket.squash = 1;
@@ -405,7 +440,8 @@ function catchItem(f) {
     burst(f.x, f.y, "#ff6b35", 26, 220);
     burst(f.x, f.y, "#ffd700", 16, 180);
     Sound.bomb();
-    if (lives > 0) addFloater(f.x, f.y - 20, "¡OUCH! -1 vida", "#ff7675", true);
+    vibrate([0, 50, 50, 100]);
+    if (lives > 0) addFloater(f.x, f.y - 20, "OUCH! -1 Life", "#ff7675", true);
     else gameOver();
   } else if (gameMode === "timeattack") {
     combo++;
@@ -418,6 +454,7 @@ function catchItem(f) {
       burst(f.x, f.y, "#ffe66d", 24, 200);
     } else {
       Sound.catch_(combo);
+      vibrate([0, 30, 30]);
     }
     updateTaHud();
   } else {
@@ -427,7 +464,7 @@ function catchItem(f) {
     const gained = Math.round(f.kind.points * mult * (isTarget ? 2 : 1));
     score += gained;
     if (isTarget) {
-      addFloater(f.x, f.y - 20, "+" + gained + " ¡OBJETIVO x2!", "#ffe66d", true);
+      addFloater(f.x, f.y - 20, "+" + gained + " TARGET x2!", "#ffe66d", true);
       targetTimer = 0;
     } else {
       addFloater(f.x, f.y - 20, "+" + gained, isTarget ? "#ffe66d" : "#fff", combo >= 5);
@@ -438,8 +475,10 @@ function catchItem(f) {
       burst(f.x, f.y, "#ffe66d", 24, 200);
       shakeTime = 0.12;
       shakeMag = 3;
+      vibrate([0, 50, 50]);
     } else {
       Sound.catch_(combo);
+      vibrate([0, 30, 30]);
     }
     if (score >= nextLevelAt) {
       levelUp();
@@ -466,11 +505,12 @@ function levelUp() {
   if (lives < 3) lives++;
   setTarget();
   bannerTimer = 2.2;
-  elBanner.textContent = "⭐ ¡NIVEL " + level + "! ⭐";
+  elBanner.textContent = "⭐ LEVEL " + level + "! ⭐";
   elBanner.classList.add("show");
   setTimeout(() => {
     if (bannerTimer <= 0) elBanner.classList.remove("show");
   }, 2200);
+  if (window.CGBridge) CGBridge.showMidgameAd();
   Sound.levelUp();
   setHud();
 }
@@ -492,8 +532,8 @@ function gameOver() {
     best = score;
     saveBest();
   }
-  elFinalScore.textContent = "Tu puntuación: " + score;
-  elBestOver.textContent = score >= best && score > 0 ? "🏆 ¡Nuevo récord! " + best : "Récord: " + best;
+  elFinalScore.textContent = "Score: " + score;
+  elBestOver.textContent = score >= best && score > 0 ? "🏆 New Record! " + best : "Record: " + best;
   screenOver.classList.remove("hidden");
 }
 
@@ -581,11 +621,11 @@ function timeAttackGameOver() {
   }
   Sound.gameOver();
   if (elTaStartTimer) elTaStartTimer.style.display = "none";
-  elTaFinalScore.textContent = "Frutas atrapadas: " + taCaught;
+  elTaFinalScore.textContent = "Fruits caught: " + taCaught;
   elTaGemReward.textContent = "+" + taGemReward + " 💎";
   elTaRecord.textContent = newRecord
-    ? "🏆 ¡Nuevo récord! " + taBest
-    : (taBest > 0 ? "Récord: " + taBest : "");
+    ? "🏆 New Record! " + taBest
+    : (taBest > 0 ? "Record: " + taBest : "");
   screenTaOver.classList.remove("hidden");
 }
 
@@ -610,7 +650,7 @@ function toMenu() {
   screenTimeAttack.classList.add("hidden");
   screenTaOver.classList.add("hidden");
   if (elTaStartTimer) elTaStartTimer.style.display = "none";
-  elBestStart.textContent = best > 0 ? "🏆 Récord: " + best : "";
+  elBestStart.textContent = best > 0 ? "🏆 Record: " + best : "";
   updateTimeAttackButton();
   screenStart.classList.remove("hidden");
 }
@@ -653,7 +693,6 @@ btnSound.addEventListener("click", () => {
 });
 paintSoundBtn();
 
-// --- TIENDA / VIP / ANUNCIOS ---
 const SHOP_COST = {
   "extra-life": 3,
   "slow-net": 5,
@@ -704,7 +743,7 @@ function buyShopItem(btn) {
   if (cost == null) return;
   if (hasUpgrade(id)) {
     Sound.ensure();
-    shopFeedback(btn, "¡Ya la tenés! ✔");
+    shopFeedback(btn, "Already bought! ✔");
     return;
   }
   if (buyUpgrade(id, cost)) {
@@ -715,16 +754,16 @@ function buyShopItem(btn) {
     if (id === "time-attack") updateTimeAttackButton();
   } else {
     Sound.error();
-    shopFeedback(btn, "¡No te alcanzan las gemas!");
+    shopFeedback(btn, "Not enough gems!");
   }
 }
 
 function paintVipButton() {
   if (vip) {
-    btnVip.textContent = "👑 ¡Ya sos VIP! ✨";
+    btnVip.textContent = "👑 VIP! ✨";
     btnVip.classList.add("vip-active");
   } else {
-    btnVip.textContent = "🔒 VIP — Sin anuncios + gemas x2 + skin legendaria + Contrarreloj";
+    btnVip.textContent = "🔒 VIP — No Ads + 2x Gems + Exclusive Skin + Time Attack";
     btnVip.classList.remove("vip-active");
   }
 }
@@ -760,14 +799,13 @@ btnWatchAd.addEventListener("click", () => {
 
 const PAYMENT_WORKER_URL = "https://pagos-mauro.maurojuegos.workers.dev";
 
-// Inicia el flujo de compra VIP con MercadoPago Checkout Pro.
 async function startVipPurchase() {
   Sound.ensure();
 
   const btn = btnVipBuy;
   const originalText = btn.textContent;
   btn.disabled = true;
-  btn.textContent = "Redirigiendo a MercadoPago...";
+  btn.textContent = "Redirecting to payment...";
   elVipDemoMsg.hidden = true;
 
   try {
@@ -779,14 +817,12 @@ async function startVipPurchase() {
 
     const data = await resp.json();
     if (!resp.ok || !data.init_point) {
-      throw new Error("No se pudo crear la preferencia");
+      throw new Error("Failed to create preference");
     }
 
-    // Redirige al checkout de MercadoPago.
     window.open(data.init_point, "_blank", "noopener");
   } catch (err) {
-    // Solo si falla el pago se entra en modo cartel (sin activar el VIP).
-    elVipDemoMsg.textContent = "Pago no disponible ahora, intentá en un momento";
+    elVipDemoMsg.textContent = "Payment unavailable, try again later";
     elVipDemoMsg.hidden = false;
   } finally {
     btn.disabled = false;
@@ -809,7 +845,6 @@ paintVipButton();
 updateShopUI();
 updateGemsHUD();
 
-// Si el usuario vuelve de MercadoPago con pago aprobado, activa el VIP.
 (function checkPaymentReturn() {
   try {
     const params = new URLSearchParams(window.location.search);
@@ -818,11 +853,22 @@ updateGemsHUD();
       saveVip();
       paintVipButton();
       updateGemsHUD();
-      // Limpiar la URL para no reactivar en cada recarga.
       history.replaceState(null, "", window.location.pathname);
     }
-  } catch (e) { /* silencioso */ }
+  } catch (e) { /* silent */ }
 })();
+
+function toMenu() {
+  state = "start";
+  screenPause.classList.add("hidden");
+  screenOver.classList.add("hidden");
+  screenTimeAttack.classList.add("hidden");
+  screenTaOver.classList.add("hidden");
+  if (elTaStartTimer) elTaStartTimer.style.display = "none";
+  elBestStart.textContent = best > 0 ? "🏆 Record: " + best : "";
+  updateTimeAttackButton();
+  screenStart.classList.remove("hidden");
+}
 
 document.addEventListener("visibilitychange", () => {
   if (document.hidden && state === "playing") pauseGame();
@@ -867,9 +913,11 @@ function update(dt) {
     f.y += f.vy * dt;
     f.phase += dt * 3;
     f.wobble += dt * (f.kind.isBomb ? 9 : 5);
+    f.angle = Math.sin(f.wobble) * (f.kind.isBomb ? 0.25 : 0.18);
+    f.scale = 1 + Math.sin(f.phase) * 0.05;
     const hit =
-      Math.abs(f.x - basket.x) < basket.halfW + f.size * 0.32 &&
-      Math.abs(f.y - basket.y) < basket.halfH + f.size * 0.32;
+      Math.abs(f.x - basket.x) < basket.halfW + f.size * 0.36 &&
+      Math.abs(f.y - basket.y) < basket.halfH + f.size * 0.36;
     if (hit) {
       catchItem(f);
       fruits.splice(i, 1);
@@ -887,6 +935,7 @@ function update(dt) {
     p.y += p.vy * dt;
     p.vy += 300 * dt;
     p.life -= dt;
+    p.size += dt * 10;
     if (p.life <= 0) particles.splice(i, 1);
   }
 
@@ -997,9 +1046,8 @@ function drawBasket() {
 function drawFruit(f) {
   ctx.save();
   ctx.translate(f.x, f.y);
-  ctx.rotate(Math.sin(f.wobble) * (f.kind.isBomb ? 0.25 : 0.18));
-  const pulse = 1 + Math.sin(f.phase) * 0.05;
-  ctx.scale(pulse, pulse);
+  ctx.rotate(f.angle);
+  ctx.scale(f.scale, f.scale);
   if (f.kind.isStar) {
     ctx.shadowColor = "#ffe66d";
     ctx.shadowBlur = 18;
@@ -1033,7 +1081,7 @@ function draw() {
     ctx.fillStyle = "#ff6b6b";
     ctx.shadowColor = "rgba(0,0,0,0.3)";
     ctx.shadowBlur = 4;
-    ctx.fillText("🔥 Racha x" + Math.round(combo), basket.x, basket.y - 58);
+    ctx.fillText("🔥 Combo x" + Math.round(combo), basket.x, basket.y - 58);
     ctx.shadowBlur = 0;
   }
 
@@ -1076,5 +1124,5 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 
-elBestStart.textContent = best > 0 ? "🏆 Récord: " + best : "";
+elBestStart.textContent = best > 0 ? "🏆 Record: " + best : "";
 requestAnimationFrame(loop);
