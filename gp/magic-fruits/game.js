@@ -703,11 +703,9 @@ const SHOP_COST = {
 const btnOpenShop = document.getElementById("btn-open-shop");
 const btnShop = document.getElementById("btn-shop");
 const btnShopClose = document.getElementById("btn-shop-close");
-const btnWatchAd = document.getElementById("btn-watch-ad");
 const btnVip = document.getElementById("btn-vip");
 const btnVipBuy = document.getElementById("btn-vip-buy");
 const btnVipClose = document.getElementById("btn-vip-close");
-const elAdCountdown = document.getElementById("ad-countdown");
 const elVipDemoMsg = document.getElementById("vip-demo-msg");
 
 function openShop() {
@@ -768,33 +766,11 @@ function paintVipButton() {
   }
 }
 
-function startAdCountdown() {
-  screenAd.classList.remove("hidden");
-  elAdCountdown.textContent = "5";
-  let n = 5;
-  const iv = setInterval(() => {
-    n--;
-    elAdCountdown.textContent = String(Math.max(0, n));
-    if (n <= 0) {
-      clearInterval(iv);
-      addGems(3);
-      Sound.gemGet();
-      screenAd.classList.add("hidden");
-      openShop();
-    }
-  }, 1000);
-}
-
 btnOpenShop.addEventListener("click", openShop);
 btnShop.addEventListener("click", openShop);
 btnShopClose.addEventListener("click", closeShop);
 document.querySelectorAll(".shop-item").forEach((btn) => {
   btn.addEventListener("click", () => buyShopItem(btn));
-});
-
-btnWatchAd.addEventListener("click", () => {
-  Sound.ensure();
-  startAdCountdown();
 });
 
 const PAYMENT_WORKER_URL = "https://pagos-mauro.maurojuegos.workers.dev";
