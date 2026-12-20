@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#2ecc71">
+  <meta name="description" content="Dino Jump: Run, jump, and avoid obstacles in this prehistoric adventure! High-performance HTML5 canvas game.">
+  <title>Dino Jump 🦖 — Prehistoric Run</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%A6%96%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+<style>.__vip-fab,.__vip-modal,#btn-vip,#btn-vip-buy,.vip-btn,[id*="btn-vip"]{display:none!important}</style></head>
+<body>
+  <div class="page">
+
+    <header class="hud">
+      <div class="hud-block">
+        <span class="hud-label">Score</span>
+        <span class="hud-value" id="score">0</span>
+      </div>
+      <div class="hud-block">
+        <span class="hud-label">Distance</span>
+        <span class="hud-value" id="dist">0m</span>
+      </div>
+      <div class="hud-block">
+        <span class="hud-label">Best</span>
+        <span class="hud-value" id="hud-best">0</span>
+      </div>
+      <div class="hud-btns">
+        <button class="btn-icon" id="btn-sound" aria-label="Toggle sound">🔊</button>
+      </div>
+    </header>
+
+    <main id="game-wrap">
+      <canvas id="game-canvas"></canvas>
+
+      <div class="overlay" id="screen-start">
+        <h1>🦖 Dino Jump</h1>
+        <p class="tagline">The volcano is erupting! Run as far as you can!</p>
+        <div class="tutorial">
+          <div class="t-item"><span>Tap / Space</span> ➡ <b>Jump</b></div>
+          <div class="t-item"><span>Double Tap</span> ➡ <b>Double Jump</b></div>
+        </div>
+        <button class="btn-play" id="btn-start">▶ Start Running</button>
+        <p class="best" id="best-start"></p>
+      </div>
+
+      <div class="overlay hidden" id="screen-over">
+        <h2>🔥 Game Over! 🔥</h2>
+        <div class="stats-box">
+          <p class="final-score" id="final-score">Score: 0</p>
+          <p class="best" id="best-over">Record: 0</p>
+        </div>
+        <p class="tagline" id="end-tagline">Watch out for those cacti!</p>
+        <button class="btn-play" id="btn-restart">🔄 Try Again</button>
+      </div>
+    </main>
+
+    <footer class="footer">
+      
+      <p class="credits">Dino Jump © 2026 · Pure HTML5 · Optimized Performance</p>
+    </footer>
+
+  </div>
+  <script>window.GamePixConfig = { lifecycle: "manual" };</script>
+  <script src="https://integration.gamepix.com/sdk/v3/gamepix.sdk.js"></script>
+  <script src="gamepix-v3-bridge.js"></script>
+  <script src="gp-fit.js"></script>
+  <script src="cg-sdk-bridge.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
