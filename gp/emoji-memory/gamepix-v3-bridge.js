@@ -51,7 +51,7 @@
 
     function notifyLoaded() {
       safe(function () { GP.lifecycle.loading(100); });
-      safe(function () { GP.lifecycle.loaded(); });
+      window.__gpLoadedCalled=true; safe(function () { GP.lifecycle.loaded(); });
     }
     notifyLoaded(); // inmediato: el juego ya esta en DOM cuando el SDK aparece
     window.addEventListener("load", notifyLoaded);
