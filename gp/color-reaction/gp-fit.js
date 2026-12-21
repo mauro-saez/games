@@ -1,5 +1,5 @@
 "use strict";
-/* gp-fit.js v4 — escala TODO el contenido visible de .page (midiendo descendientes reales) al iframe */
+/* gp-fit.js v5 — escala TODO el contenido de .page con margen de seguridad (no flush al borde) */
 (function () {
   window.__gpFit = true;
   function fit() {
@@ -17,13 +17,15 @@
         if (r.left < minL) minL = r.left;
       }
     }
-    var sw = Math.max(maxR - pr.left, maxR - minL, page.scrollWidth || 0, page.offsetWidth || 0, 1);
+    var sw = Math.max(maxR - minL, maxR - pr.left, page.scrollWidth || 0, page.offsetWidth || 0, 1);
     var sh = Math.max(maxB - pr.top, page.scrollHeight || 0, page.offsetHeight || 0, 1);
-    var s = Math.min(window.innerWidth / sw, window.innerHeight / sh, 1);
+    var availW = Math.max(1, window.innerWidth - 8);
+    var availH = Math.max(1, window.innerHeight - 16);
+    var s = Math.min(availW / sw, availH / sh, 1);
     if (!isFinite(s) || s <= 0) s = 1;
-    var tx = Math.max(0, (window.innerWidth - sw * s) / 2);
+    var tx = Math.max(4, (window.innerWidth - sw * s) / 2);
     page.style.transformOrigin = "top left";
-    page.style.transform = "translate(" + tx + "px,0) scale(" + s + ")";
+    page.style.transform = "translate(" + tx + "px,4px) scale(" + s + ")";
     page.style.margin = "0";
     document.documentElement.style.overflow = "hidden";
     document.body.style.overflow = "hidden";
@@ -34,5 +36,6 @@
   document.addEventListener("DOMContentLoaded", fit);
   setTimeout(fit, 300);
   setTimeout(fit, 1200);
+  setTimeout(fit, 2500);
   fit();
 })();
